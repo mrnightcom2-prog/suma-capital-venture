@@ -1,0 +1,11 @@
+{% extends "base.html" %} {% block content %}
+Checkout
+
+{{ p[0] }}
+{{ p[1] }} · {{ p[2] }}
+
+Amount (USD) {{ p[3] if p|length > 3 else "$0.00" }}
+Payment Option (Asset) 
+Bitcoin (BTC)
+ INVEST
+{% endblock %}
