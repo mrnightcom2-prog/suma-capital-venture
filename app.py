@@ -1,9 +1,22 @@
-```python
-import os, sqlite3, secrets, hmac
+python
+import os
+import sqlite3
+import secrets
+import hmac
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    abort,
+)
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
@@ -12,6 +25,13 @@ BASE = Path(__file__).resolve().parent
 DB_PATH = BASE / "suma_capital.db"
 UPLOAD_DIR = BASE / "static" / "uploads"
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
+
+# Crypto wallet addresses shown on the checkout page.
+WALLET_ADDRESSES = {
+    "Bitcoin (BTC)": os.environ.get("BTC_WALLET", "YOUR_BTC_WALLET_ADDRESS_HERE"),
+    "Ethereum (ETH)": os.environ.get("ETH_WALLET", "YOUR_ETH_WALLET_ADDRESS_HERE"),
+    "Tether (USDT)": os.environ.get("USDT_WALLET", "YOUR_USDT_TRC20_WALLET_ADDRESS_HERE"),
+}
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "development-only-change-this-secret")
@@ -23,74 +43,110 @@ app.config.update(
 )
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
+
 def db():
-    """Open a SQLite connection returning rows as dictionary-like objects."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
+
 def init_db():
-    """Create required database tables and seed default site content."""
     try:
         with db() as con:
-            con.execute("""CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-            )""")
-            con.execute("""CREATE TABLE IF NOT EXISTS listings (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL,
-                price TEXT NOT NULL DEFAULT '',
-                image TEXT NOT NULL DEFAULT '',
-                published INTEGER NOT NULL DEFAULT 1,
-                created_at TEXT NOT NULL
-            )""")
-            con.execute("""CREATE TABLE IF NOT EXISTS site_content (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                headline TEXT NOT NULL,
-                subheadline TEXT NOT NULL,
-                about TEXT NOT NULL
-            )""")
-            con.execute("""INSERT OR IGNORE INTO site_content
+            con.execute(
+                """CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'active'
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE IF NOT EXISTS listings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    price TEXT NOT NULL DEFAULT '',
+                    image TEXT NOT NULL DEFAULT '',
+                    published INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE IF NOT EXISTS investments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    plan_title TEXT NOT NULL,
+                    amount TEXT NOT NULL,
+                    crypto TEXT NOT NULL,
+                    tx_hash TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users (id)
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE IF NOT EXISTS subscribers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    full_name TEXT NOT NULL,
+                    entity TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE IF NOT EXISTS site_content (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    headline TEXT NOT NULL,
+                    subheadline TEXT NOT NULL,
+                    about TEXT NOT NULL
+                )"""
+            )
+            con.execute(
+                """INSERT OR IGNORE INTO site_content
                 (id, headline, subheadline, about)
-                VALUES (1, 'Thoughtful growth. Lasting value.',
-                'A clear, professional home for our company and services.',
-                'Suma Capital Venture is building a responsible, service-led business.')""")
+                VALUES (
+                    1,
+                    'An investment manager with purpose.',
+                    'A clear, professional home for digital asset, sustainability, and crypto investments.',
+                    'We are an independent manager in responsible investment, a leader in sustainability committed to environmental impact. We draw on deep experience to deploy the best sustainability and digital asset practices.'
+                )"""
+            )
             cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
             if "status" not in cols:
-                con.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+                con.execute(
+                    "ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'"
+                )
     except sqlite3.Error as exc:
         app.logger.error("Database initialization warning: %s", exc)
 
+
 init_db()
 
+
 def csrf_token():
-    """Generate or retrieve a per-session CSRF token."""
     if "_csrf" not in session:
         session["_csrf"] = secrets.token_urlsafe(32)
     return session["_csrf"]
 
+
 @app.context_processor
 def inject_csrf():
-    """Make csrf_token() available in all Jinja2 templates."""
     return {"csrf_token": csrf_token}
+
 
 @app.before_request
 def protect_posts():
-    """Validate CSRF token on all POST requests."""
     if request.method == "POST":
         supplied = request.form.get("_csrf", "")
         expected = session.get("_csrf", "")
         if not expected or not hmac.compare_digest(supplied, expected):
             abort(400, "Invalid or expired form token. Refresh and try again.")
 
+
 def admin_required(fn):
-    """Restrict route access to authenticated administrators."""
     @wraps(fn)
     def wrapped(*args, **kwargs):
         if not session.get("is_admin"):
@@ -98,14 +154,16 @@ def admin_required(fn):
         return fn(*args, **kwargs)
     return wrapped
 
+
 def member_required(fn):
-    """Restrict route access to active logged-in members."""
     @wraps(fn)
     def wrapped(*args, **kwargs):
         if not session.get("user_id"):
             return redirect(url_for("login"))
         with db() as con:
-            user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
+            user = con.execute(
+                "SELECT * FROM users WHERE id=?", (session["user_id"],)
+            ).fetchone()
         if not user or user["status"] != "active":
             session.pop("user_id", None)
             flash("Your account is unavailable. Please contact the site administrator.")
@@ -113,21 +171,44 @@ def member_required(fn):
         return fn(*args, **kwargs)
     return wrapped
 
+
 def get_content():
-    """Fetch singleton homepage content row."""
     with db() as con:
         return con.execute("SELECT * FROM site_content WHERE id=1").fetchone()
 
+
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
 @app.route("/")
 def home():
-    """Render homepage with published investment/service listings."""
     with db() as con:
-        listings = con.execute("SELECT * FROM listings WHERE published=1 ORDER BY id DESC").fetchall()
+        listings = con.execute(
+            "SELECT * FROM listings WHERE published=1 ORDER BY id DESC"
+        ).fetchall()
     return render_template("home.html", content=get_content(), listings=listings)
+
+
+@app.route("/subscribe", methods=["POST"])
+def subscribe():
+    full_name = request.form.get("full_name", "").strip()
+    entity = request.form.get("entity", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    if not full_name or not entity or not email:
+        flash("Please fill in your full name, entity, and email to subscribe.")
+    else:
+        with db() as con:
+            con.execute(
+                "INSERT INTO subscribers(full_name, entity, email, created_at) VALUES(?, ?, ?, ?)",
+                (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
+            )
+        flash("Thank you for joining our community! You are now subscribed.")
+    return redirect(url_for("home") + "#community")
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
-    """Handle new member account registration."""
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -139,7 +220,12 @@ def register():
             with db() as con:
                 con.execute(
                     "INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)",
-                    (name, email, generate_password_hash(password), datetime.now(timezone.utc).isoformat()),
+                    (
+                        name,
+                        email,
+                        generate_password_hash(password),
+                        datetime.now(timezone.utc).isoformat(),
+                    ),
                 )
             flash("Account created. You can now log in.")
             return redirect(url_for("login"))
@@ -147,57 +233,78 @@ def register():
             flash("An account with that email already exists.")
     return render_template("register.html")
 
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    """Authenticate an existing active member."""
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         with db() as con:
             user = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-        if user and user["status"] == "active" and check_password_hash(user["password_hash"], password):
+        if (
+            user
+            and user["status"] == "active"
+            and check_password_hash(user["password_hash"], password)
+        ):
             session.clear()
             session["user_id"] = user["id"]
             return redirect(url_for("member_dashboard"))
         flash("Login failed. Check your details or contact the administrator.")
     return render_template("login.html")
 
+
 @app.route("/logout", methods=["POST"])
 def logout():
-    """Clear user session and return to homepage."""
     session.clear()
     return redirect(url_for("home"))
+
 
 @app.route("/member")
 @member_required
 def member_dashboard():
-    """Display member profile overview and account controls."""
     with db() as con:
-        user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
-        count = con.execute("SELECT COUNT(*) FROM listings WHERE published=1").fetchone()[0]
-    return render_template("member.html", user=user, listing_count=count)
+        user = con.execute(
+            "SELECT * FROM users WHERE id=?", (session["user_id"],)
+        ).fetchone()
+        count = con.execute(
+            "SELECT COUNT(*) FROM listings WHERE published=1"
+        ).fetchone()[0]
+        investments = con.execute(
+            "SELECT * FROM investments WHERE user_id=? ORDER BY id DESC",
+            (session["user_id"],),
+        ).fetchall()
+    return render_template(
+        "member.html",
+        user=user,
+        listing_count=count,
+        investments=investments,
+    )
+
 
 @app.route("/member/profile", methods=["POST"])
 @member_required
 def update_profile():
-    """Update authenticated member's display name."""
     name = request.form.get("name", "").strip()
     if not name:
         flash("Display name cannot be blank.")
     else:
         with db() as con:
-            con.execute("UPDATE users SET name=? WHERE id=?", (name, session["user_id"]))
+            con.execute(
+                "UPDATE users SET name=? WHERE id=?", (name, session["user_id"])
+            )
         flash("Profile updated.")
     return redirect(url_for("member_dashboard"))
+
 
 @app.route("/member/password", methods=["POST"])
 @member_required
 def change_password():
-    """Update authenticated member's password after verifying current password."""
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
     with db() as con:
-        user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
+        user = con.execute(
+            "SELECT * FROM users WHERE id=?", (session["user_id"],)
+        ).fetchone()
         if not check_password_hash(user["password_hash"], current):
             flash("Current password is incorrect.")
         elif len(new) < 10:
@@ -210,10 +317,10 @@ def change_password():
             flash("Password changed.")
     return redirect(url_for("member_dashboard"))
 
-@app.route("/checkout")
-@app.route("/checkout/<int:item_id>")
+
+@app.route("/checkout", methods=["GET", "POST"])
+@app.route("/checkout/<int:item_id>", methods=["GET", "POST"])
 def checkout(item_id=None):
-    """Render checkout page for a selected listing or default investment plan."""
     p = ("Investment Plan", "Crypto Investment", "Suma Capital Venture", "$0.00")
     if item_id is not None:
         with db() as con:
@@ -222,12 +329,45 @@ def checkout(item_id=None):
                 (item_id,),
             ).fetchone()
         if item:
-            p = (item["title"], item["description"], "Crypto Investment", item["price"] or "$0.00")
-    return render_template("checkout.html", p=p)
+            p = (
+                item["title"],
+                item["description"],
+                "Crypto Investment",
+                item["price"] or "$0.00",
+            )
+
+    if request.method == "POST":
+        plan_title = request.form.get("plan_title", p[0]).strip() or p[0]
+        amount = request.form.get("amount", p[3]).strip() or p[3]
+        crypto = request.form.get("crypto", "Bitcoin (BTC)").strip()
+        tx_hash = request.form.get("tx_hash", "").strip()
+        user_id = session.get("user_id")
+
+        with db() as con:
+            con.execute(
+                """INSERT INTO investments(user_id, plan_title, amount, crypto, tx_hash, status, created_at)
+                   VALUES(?, ?, ?, ?, ?, 'pending', ?)""",
+                (
+                    user_id,
+                    plan_title,
+                    amount,
+                    crypto,
+                    tx_hash,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+        flash(
+            f"Thank you for investing! Your {crypto} request for {plan_title} ({amount}) has been received and is pending review."
+        )
+        if user_id:
+            return redirect(url_for("member_dashboard"))
+        return redirect(url_for("checkout", item_id=item_id) if item_id else url_for("checkout"))
+
+    return render_template("checkout.html", p=p, wallets=WALLET_ADDRESSES, item_id=item_id)
+
 
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
-    """Authenticate administrator using environment variables."""
     if request.method == "POST":
         expected_user = os.environ.get("ADMIN_USERNAME", "")
         expected_pass = os.environ.get("ADMIN_PASSWORD", "")
@@ -235,7 +375,9 @@ def admin_login():
         password = request.form.get("password", "")
         if not expected_user or not expected_pass:
             flash("Admin credentials are not configured. Set ADMIN_USERNAME and ADMIN_PASSWORD.")
-        elif hmac.compare_digest(username, expected_user) and hmac.compare_digest(password, expected_pass):
+        elif hmac.compare_digest(username, expected_user) and hmac.compare_digest(
+            password, expected_pass
+        ):
             session.clear()
             session["is_admin"] = True
             return redirect(url_for("admin_dashboard"))
@@ -243,39 +385,58 @@ def admin_login():
             flash("Invalid admin credentials.")
     return render_template("admin_login.html")
 
+
 @app.route("/admin/logout", methods=["POST"])
 @admin_required
 def admin_logout():
-    """Log out administrator."""
     session.clear()
     return redirect(url_for("home"))
+
 
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
-    """Render admin dashboard with members, listings, and site content."""
     with db() as con:
-        users = con.execute("SELECT id,name,email,created_at,status FROM users ORDER BY id DESC").fetchall()
+        users = con.execute(
+            "SELECT id,name,email,created_at,status FROM users ORDER BY id DESC"
+        ).fetchall()
         listings = con.execute("SELECT * FROM listings ORDER BY id DESC").fetchall()
+        investments = con.execute(
+            """SELECT i.*, u.name AS user_name, u.email AS user_email
+               FROM investments i
+               LEFT JOIN users u ON i.user_id = u.id
+               ORDER BY i.id DESC"""
+        ).fetchall()
         total = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        active = con.execute("SELECT COUNT(*) FROM users WHERE status='active'").fetchone()[0]
+        active = con.execute(
+            "SELECT COUNT(*) FROM users WHERE status='active'"
+        ).fetchone()[0]
     return render_template(
         "admin.html",
         users=users,
         listings=listings,
+        investments=investments,
         total=total,
         active=active,
         content=get_content(),
     )
 
-def allowed_file(filename):
-    """Return True if filename has an allowed image extension."""
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route("/admin/investment/<int:inv_id>/status", methods=["POST"])
+@admin_required
+def update_investment_status(inv_id):
+    status = request.form.get("status")
+    if status not in {"pending", "approved", "rejected"}:
+        abort(400)
+    with db() as con:
+        con.execute("UPDATE investments SET status=? WHERE id=?", (status, inv_id))
+    flash("Investment request status updated.")
+    return redirect(url_for("admin_dashboard"))
+
 
 @app.route("/admin/listing", methods=["POST"])
 @admin_required
 def add_listing():
-    """Create a new published or draft listing from the admin dashboard."""
     title = request.form.get("title", "").strip()
     description = request.form.get("description", "").strip()
     price = request.form.get("price", "").strip()
@@ -292,19 +453,28 @@ def add_listing():
         with db() as con:
             con.execute(
                 "INSERT INTO listings(title,description,price,image,published,created_at) VALUES(?,?,?,?,?,?)",
-                (title, description, price, image_name, published, datetime.now(timezone.utc).isoformat()),
+                (
+                    title,
+                    description,
+                    price,
+                    image_name,
+                    published,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
             )
         flash("Listing added.")
     else:
         flash("Title and description are required.")
     return redirect(url_for("admin_dashboard"))
 
+
 @app.route("/admin/listing/<int:item_id>/delete", methods=["POST"])
 @admin_required
 def delete_listing(item_id):
-    """Delete a listing and remove its uploaded image if present."""
     with db() as con:
-        item = con.execute("SELECT image FROM listings WHERE id=?", (item_id,)).fetchone()
+        item = con.execute(
+            "SELECT image FROM listings WHERE id=?", (item_id,)
+        ).fetchone()
         con.execute("DELETE FROM listings WHERE id=?", (item_id,))
     if item and item["image"]:
         try:
@@ -314,10 +484,10 @@ def delete_listing(item_id):
     flash("Listing deleted.")
     return redirect(url_for("admin_dashboard"))
 
+
 @app.route("/admin/listing/<int:item_id>/toggle", methods=["POST"])
 @admin_required
 def toggle_listing(item_id):
-    """Toggle published status of a listing."""
     with db() as con:
         con.execute(
             "UPDATE listings SET published=CASE published WHEN 1 THEN 0 ELSE 1 END WHERE id=?",
@@ -326,10 +496,10 @@ def toggle_listing(item_id):
     flash("Listing visibility updated.")
     return redirect(url_for("admin_dashboard"))
 
+
 @app.route("/admin/content", methods=["POST"])
 @admin_required
 def update_content():
-    """Update homepage hero and about text."""
     headline = request.form.get("headline", "").strip()
     subheadline = request.form.get("subheadline", "").strip()
     about = request.form.get("about", "").strip()
@@ -344,10 +514,10 @@ def update_content():
         flash("All homepage content fields are required.")
     return redirect(url_for("admin_dashboard"))
 
+
 @app.route("/admin/user/<int:user_id>/status", methods=["POST"])
 @admin_required
 def update_user_status(user_id):
-    """Set a member account to active or suspended."""
     status = request.form.get("status")
     if status not in {"active", "suspended"}:
         abort(400)
@@ -356,11 +526,24 @@ def update_user_status(user_id):
     flash("Member status updated.")
     return redirect(url_for("admin_dashboard"))
 
+
 @app.errorhandler(400)
 def bad_request(error):
-    """Render custom error page for HTTP 400 responses."""
-    return render_template("error.html", code=400, message=getattr(error, "description", "Bad request")), 400
+    return (
+        render_template(
+            "error.html",
+            code=400,
+            message=getattr(error, "description", "Bad request"),
+        ),
+        400,
+    )
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return render_template("error.html", code=404, message="Page not found"), 404
+
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
-```
+    
