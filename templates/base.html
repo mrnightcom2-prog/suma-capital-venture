@@ -1,15 +1,47 @@
-SUMA CAPITAL VENTURE
-Home Services Invest {% if session.get('user_id') %} My account
-Log out
-{% else %} Log in Register {% endif %}
-{% with messages = get_flashed_messages() %} {% if messages %}
-{% for message in messages %}
-{{ message }}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or 'Suma Capital Venture' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('home') }}">SUMA <span>CAPITAL VENTURE</span></a>
+    <nav>
+      <a href="{{ url_for('home') }}">Home</a>
+      <a href="{{ url_for('home') }}#services">Services</a>
+      <a href="{{ url_for('checkout') }}">Invest</a>
+      {% if session.get('user_id') %}
+        <a href="{{ url_for('member_dashboard') }}">My account</a>
+        <form class="inline" method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="navbutton" type="submit">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('login') }}">Log in</a>
+        <a class="nav-cta" href="{{ url_for('register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
 
-{% endfor %}
-{% endif %} {% endwith %}
-{% block content %}{% endblock %}
-SUMA CAPITAL VENTURE
-Thoughtful digital asset and crypto investment opportunities. Invest responsibly.
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+          <p>{{ message }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
 
-© 2026 Suma Capital Venture. All rights reserved.
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer>
+    <div class="brand">SUMA <span>CAPITAL VENTURE</span></div>
+    <p>Thoughtful digital asset and crypto investment opportunities. Invest responsibly.</p>
+    <small>© 2026 Suma Capital Venture. All rights reserved.</small>
+  </footer>
+</body>
+</html> 
