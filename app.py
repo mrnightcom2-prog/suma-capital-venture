@@ -31,38 +31,41 @@ def db():
 
 def init_db():
     """Create required database tables and seed default site content."""
-    with db() as con:
-        con.execute("""CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'active'
-        )""")
-        con.execute("""CREATE TABLE IF NOT EXISTS listings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            description TEXT NOT NULL,
-            price TEXT NOT NULL DEFAULT '',
-            image TEXT NOT NULL DEFAULT '',
-            published INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT NOT NULL
-        )""")
-        con.execute("""CREATE TABLE IF NOT EXISTS site_content (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            headline TEXT NOT NULL,
-            subheadline TEXT NOT NULL,
-            about TEXT NOT NULL
-        )""")
-        con.execute("""INSERT OR IGNORE INTO site_content
-            (id, headline, subheadline, about)
-            VALUES (1, 'Thoughtful growth. Lasting value.',
-            'A clear, professional home for our company and services.',
-            'Suma Capital Venture is building a responsible, service-led business.')""")
-        cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
-        if "status" not in cols:
-            con.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+    try:
+        with db() as con:
+            con.execute("""CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+            )""")
+            con.execute("""CREATE TABLE IF NOT EXISTS listings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                price TEXT NOT NULL DEFAULT '',
+                image TEXT NOT NULL DEFAULT '',
+                published INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            )""")
+            con.execute("""CREATE TABLE IF NOT EXISTS site_content (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                headline TEXT NOT NULL,
+                subheadline TEXT NOT NULL,
+                about TEXT NOT NULL
+            )""")
+            con.execute("""INSERT OR IGNORE INTO site_content
+                (id, headline, subheadline, about)
+                VALUES (1, 'Thoughtful growth. Lasting value.',
+                'A clear, professional home for our company and services.',
+                'Suma Capital Venture is building a responsible, service-led business.')""")
+            cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
+            if "status" not in cols:
+                con.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+    except sqlite3.Error as exc:
+        app.logger.error("Database initialization warning: %s", exc)
 
 init_db()
 
