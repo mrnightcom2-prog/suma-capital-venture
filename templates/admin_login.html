@@ -1,1 +1,17 @@
-{% extends "form.html" %}{% set eyebrow="Restricted access" %}{% set heading="Administrator login" %}{% set button="Sign in" %}{% block fields %}<label>Username<input name="username" required></label><label>Password<input type="password" name="password" required></label>{% endblock %}
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <form class="panel" method="post" action="{{ url_for('admin_login') }}" style="max-width: 420px; margin: 0 auto;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p class="eyebrow">Administrator</p>
+    <h1>Admin Log in</h1>
+    <label>Username
+      <input name="username" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" required>
+    </label>
+    <button class="button" type="submit" style="width: 100%; margin-top: 1rem;">Log in</button>
+  </form>
+</section>
+{% endblock %}
