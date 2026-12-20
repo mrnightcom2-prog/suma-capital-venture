@@ -1,1 +1,18 @@
-{% extends "form.html" %}{% set eyebrow="Welcome back" %}{% set heading="Log in" %}{% set button="Log in" %}{% block fields %}<label>Email address<input type="email" name="email" required autocomplete="email"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label>{% endblock %}{% block extra %}<p class="form-foot">No account yet? <a href="{{ url_for('register') }}">Register</a></p>{% endblock %}
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <form class="panel" method="post" action="{{ url_for('login') }}" style="max-width: 420px; margin: 0 auto;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p class="eyebrow">Welcome back</p>
+    <h1>Log in</h1>
+    <label>Email address
+      <input type="email" name="email" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" required>
+    </label>
+    <button class="button" type="submit" style="width: 100%; margin-top: 1rem;">Log in</button>
+    <p class="muted" style="margin-top: 1rem;">No account yet? <a href="{{ url_for('register') }}">Register</a></p>
+  </form>
+</section>
+{% endblock %}
