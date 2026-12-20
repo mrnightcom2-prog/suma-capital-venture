@@ -1,47 +1,85 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="section dashboard">
-<p class="eyebrow">Member area</p>
-<h1 style="overflow-wrap: anywhere; word-break: break-word;">Welcome, {{ user.name }}</h1>
-<p class="muted">Your account overview and settings.</p>
-<div class="actions" style="margin: 1rem 0 1.5rem 0;">
-<a class="button" href="{{ url_for('checkout') }}">Invest Now</a>
-</div>
-<div class="stats">
-<div>
-<strong>{{ listing_count }}</strong>
-<span>Published listings</span>
-</div>
-<div>
-<strong>{{ user.created_at[:10] }}</strong>
-<span>Member since</span>
-</div>
-<div>
-<strong>{{ user.status|title }}</strong>
-<span>Account status</span>
-</div>
-</div>
-<div class="settings-grid">
-<form class="panel" method="post" action="{{ url_for('update_profile') }}">
-<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-<h2>Profile settings</h2>
-<label>Display name
-<input name="name" value="{{ user.name }}" required>
-</label>
-<p class="muted" style="overflow-wrap: anywhere;">Email: {{ user.email }}</p>
-<button class="button" type="submit">Save profile</button>
-</form>
-<form class="panel" method="post" action="{{ url_for('change_password') }}">
-<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-<h2>Change password</h2>
-<label>Current password
-<input type="password" name="current_password" required>
-</label>
-<label>New password (10+ characters)
-<input type="password" name="new_password" minlength="10" required>
-</label>
-<button class="button" type="submit">Update password</button>
-</form>
-</div>
+  <p class="eyebrow">Member area</p>
+  <h1 style="overflow-wrap: anywhere; word-break: break-word;">Welcome, {{ user.name }}</h1>
+  <p class="muted">Your account overview, investment requests, and settings.</p>
+
+  <div class="actions" style="margin: 1rem 0 1.5rem 0;">
+    <a class="button" href="{{ url_for('checkout') }}">Invest Now</a>
+  </div>
+
+  <div class="stats">
+    <div>
+      <strong>{{ investments|length }}</strong>
+      <span>Your investments</span>
+    </div>
+    <div>
+      <strong>{{ listing_count }}</strong>
+      <span>Published plans</span>
+    </div>
+    <div>
+      <strong>{{ user.created_at[:10] }}</strong>
+      <span>Member since</span>
+    </div>
+    <div>
+      <strong>{{ user.status|title }}</strong>
+      <span>Account status</span>
+    </div>
+  </div>
+
+  <div class="panel" style="margin: 1.5rem 0; overflow-x: auto;">
+    <h2>Your investment history</h2>
+    {% if investments %}
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+      <thead>
+        <tr>
+          <th style="padding: 0.5rem;">Plan</th>
+          <th style="padding: 0.5rem;">Amount</th>
+          <th style="padding: 0.5rem;">Crypto</th>
+          <th style="padding: 0.5rem;">Status</th>
+          <th style="padding: 0.5rem;">Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in investments %}
+        <tr>
+          <td style="padding: 0.5rem;">{{ inv.plan_title }}</td>
+          <td style="padding: 0.5rem;">{{ inv.amount }}</td>
+          <td style="padding: 0.5rem;">{{ inv.crypto }}</td>
+          <td style="padding: 0.5rem;"><strong>{{ inv.status|title }}</strong></td>
+          <td style="padding: 0.5rem;">{{ inv.created_at[:10] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">You have not submitted any investment requests yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="settings-grid">
+    <form class="panel" method="post" action="{{ url_for('update_profile') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <h2>Profile settings</h2>
+      <label>Display name
+        <input name="name" value="{{ user.name }}" required>
+      </label>
+      <p class="muted" style="overflow-wrap: anywhere;">Email: {{ user.email }}</p>
+      <button class="button" type="submit">Save profile</button>
+    </form>
+
+    <form class="panel" method="post" action="{{ url_for('change_password') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <h2>Change password</h2>
+      <label>Current password
+        <input type="password" name="current_password" required>
+      </label>
+      <label>New password (10+ characters)
+        <input type="password" name="new_password" minlength="10" required>
+      </label>
+      <button class="button" type="submit">Update password</button>
+    </form>
+  </div>
 </section>
 {% endblock %}
