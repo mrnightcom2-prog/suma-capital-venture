@@ -12,7 +12,7 @@
     <nav>
       <a href="{{ url_for('home') }}">Home</a>
       <a href="{{ url_for('home') }}#services">Services</a>
-      <a href="{{ url_for('checkout') }}">Invest</a>
+      <a href="{{ url_for('plans') }}">Invest</a>
       {% if session.get('user_id') %}
         <a href="{{ url_for('member_dashboard') }}">My account</a>
         <form class="inline" method="post" action="{{ url_for('logout') }}">
@@ -41,20 +41,27 @@
   <footer>
     <div class="brand">SUMA <span>CAPITAL VENTURE</span></div>
     <p>Thoughtful digital asset and crypto investment opportunities. Invest responsibly.</p>
+    <p style="margin: 0.75rem 0; font-size: 0.9rem;">
+      <a href="{{ url_for('plans') }}" style="margin-right: 1rem;">Plans</a>
+      <a href="{{ url_for('terms') }}" style="margin-right: 1rem;">Terms of Service</a>
+      <a href="{{ url_for('privacy') }}" style="margin-right: 1rem;">Privacy Policy</a>
+      <a href="{{ url_for('risk_disclosure') }}">Risk Disclosure</a>
+    </p>
     <small>© 2026 Suma Capital Venture. All rights reserved.</small>
   </footer>
+
   <!--Start of Tawk.to Script-->
-<script type="text/javascript">
-var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
-(function(){
-var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
-s1.async=true;
-s1.src='https://embed.tawk.to/6b2901d5b5c8c943c1643dce/1kac2uata';
-s1.charset='UTF-8';
-s1.setAttribute('crossorigin','*');
-s0.parentNode.insertBefore(s1,s0);
-})();
-</script>
-<!--End of Tawk.to Script-->
+  <script type="text/javascript">
+    var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
+    (function(){
+      var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+      s1.async=true;
+      s1.src='https://embed.tawk.to/6b2901d5b5c8c943c1643dce/1kac2uata';
+      s1.charset='UTF-8';
+      s1.setAttribute('crossorigin','*');
+      s0.parentNode.insertBefore(s1,s0);
+    })();
+  </script>
+  <!--End of Tawk.to Script-->
 </body>
-</html> 
+</html>
