@@ -1,120 +1,138 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero">
-  <div class="hero-motion-bg" aria-hidden="true"></div>
-  <div class="hero-copy">
-    <p class="eyebrow">About us</p>
-    <h1>{{ content.headline }}</h1>
-    <p class="lead">{{ content.subheadline }}</p>
-    <div class="actions">
-      <a class="button" href="{{ url_for('register') }}">Create an account</a>
-      <a class="button secondary" href="{{ url_for('plans') }}">Invest now</a>
-    </div>
-  </div>
-  <div class="hero-art">
-    <div class="sun"></div>
-    <div class="ridge ridge1"></div>
-    <div class="ridge ridge2"></div>
-    <div class="ridge ridge3"></div>
-    <span>BUILD WITH PURPOSE</span>
-  </div>
-</section>
-
 <style>
-  .hero {
+  @keyframes forestDrift {
+    0% {
+      transform: scale(1.03) translate3d(-1.5%, -1%, 0);
+    }
+    50% {
+      transform: scale(1.11) translate3d(1.5%, 1.2%, 0);
+    }
+    100% {
+      transform: scale(1.03) translate3d(-1.5%, -1%, 0);
+    }
+  }
+
+  .hero-motion-wrap {
     position: relative;
     overflow: hidden;
+    min-height: 78vh;
+    display: flex;
+    align-items: center;
+    border-radius: 16px;
+    margin-top: 0.75rem;
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
   }
 
   .hero-motion-bg {
     position: absolute;
-    inset: -12%;
-    z-index: 0;
-    background-image:
-      linear-gradient(180deg, rgba(16, 28, 20, 0.45) 0%, rgba(16, 28, 20, 0.68) 100%),
-      url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80");
+    inset: -6%;
+    background-image: url("https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1600&q=80");
     background-size: cover;
-    background-position: center center;
-    animation: forestDrift 24s ease-in-out infinite alternate;
+    background-position: center;
+    animation: forestDrift 26s ease-in-out infinite;
     will-change: transform;
+    z-index: 0;
   }
 
-  .hero-copy,
-  .hero-art {
+  .hero-motion-overlay {
     position: relative;
     z-index: 1;
-  }
-
-  .hero-copy .eyebrow,
-  .hero-copy h1,
-  .hero-copy .lead {
+    width: 100%;
+    padding: 4rem 2rem;
+    background: linear-gradient(
+      180deg,
+      rgba(13, 31, 21, 0.52) 0%,
+      rgba(13, 31, 21, 0.68) 60%,
+      rgba(13, 31, 21, 0.82) 100%
+    );
     color: #ffffff;
   }
 
-  @keyframes forestDrift {
-    0% {
-      transform: scale(1.04) translate3d(-2%, -1.5%, 0);
-    }
-    50% {
-      transform: scale(1.12) translate3d(1.5%, 1%, 0);
-    }
-    100% {
-      transform: scale(1.07) translate3d(2%, -1%, 0);
-    }
+  .hero-motion-overlay h1,
+  .hero-motion-overlay p,
+  .hero-motion-overlay .eyebrow {
+    color: #ffffff;
+  }
+
+  .plan-card-fancy {
+    background: linear-gradient(160deg, #ffffff 0%, #f1f8f3 62%, #e6f3ea 100%);
+    border: 1px solid rgba(22, 163, 74, 0.24);
+    border-radius: 14px;
+    box-shadow: 0 14px 32px rgba(20, 44, 30, 0.08);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+
+  .plan-card-fancy:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 40px rgba(20, 44, 30, 0.14);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .hero-motion-bg {
       animation: none;
-      transform: scale(1.05);
+      transform: scale(1.04);
     }
   }
 </style>
 
-<!-- Live Crypto Prices Ticker -->
-<section class="section" style="padding-top: 1.5rem; padding-bottom: 1.5rem;">
-  <div class="panel" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; text-align: center;">
-    <div>
-      <span class="muted" style="font-size: 0.85rem; display: block;">Bitcoin (BTC)</span>
-      <strong id="price-btc" style="font-size: 1.25rem;">Loading...</strong>
-      <small id="change-btc" style="display: block; font-size: 0.8rem;"></small>
-    </div>
-    <div>
-      <span class="muted" style="font-size: 0.85rem; display: block;">Ethereum (ETH)</span>
-      <strong id="price-eth" style="font-size: 1.25rem;">Loading...</strong>
-      <small id="change-eth" style="display: block; font-size: 0.8rem;"></small>
-    </div>
-    <div>
-      <span class="muted" style="font-size: 0.85rem; display: block;">Tether (USDT)</span>
-      <strong id="price-usdt" style="font-size: 1.25rem;">Loading...</strong>
-      <small id="change-usdt" style="display: block; font-size: 0.8rem;"></small>
+<section class="hero-motion-wrap">
+  <div class="hero-motion-bg" aria-hidden="true"></div>
+  <div class="hero-motion-overlay">
+    <div class="section" style="padding: 0; max-width: 860px;">
+      <p class="eyebrow" style="color: #86efac;">Suma Capital Venture</p>
+      <h1 style="font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.08; margin-bottom: 1rem;">
+        {{ content.headline }}
+      </h1>
+      <p style="font-size: 1.15rem; max-width: 620px; color: rgba(255, 255, 255, 0.92); line-height: 1.65;">
+        {{ content.subheadline }}
+      </p>
+      <div class="actions" style="margin-top: 1.75rem;">
+        <a class="button" href="{{ url_for('plans') }}">Explore Investment Plans</a>
+        <a class="button secondary" href="{{ url_for('register') }}" style="background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.35);">Create Account</a>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section about">
-  <p class="eyebrow">Who we are</p>
-  <h2>Leading responsible investment manager</h2>
-  <p>{{ content.about }}</p>
+<!-- Live Crypto Prices Ticker -->
+<section class="section" style="padding-top: 1.5rem; padding-bottom: 1rem;">
+  <div class="panel" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.35rem;">
+    <span class="eyebrow" style="margin: 0;">Live Market Reference</span>
+    <div id="cryptoTicker" style="display: flex; flex-wrap: wrap; gap: 1.25rem; font-weight: 600;">
+      <span>BTC: <strong id="btcPrice">Loading...</strong></span>
+      <span>ETH: <strong id="ethPrice">Loading...</strong></span>
+      <span>USDT: <strong id="usdtPrice">$1.00</strong></span>
+    </div>
+  </div>
 </section>
 
+<!-- Fancier Who We Are Section -->
+<section class="section about" style="background: linear-gradient(135deg, rgba(20, 44, 30, 0.94) 0%, rgba(30, 66, 45, 0.92) 55%, rgba(22, 101, 52, 0.88) 100%); color: #ffffff; padding: 2.5rem 2rem; border-radius: 14px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14); border: 1px solid rgba(134, 239, 172, 0.25);">
+  <p class="eyebrow" style="color: #86efac;">Who we are</p>
+  <h2 style="color: #ffffff;">Leading responsible investment manager</h2>
+  <p style="color: rgba(255, 255, 255, 0.9); line-height: 1.7;">{{ content.about }}</p>
+</section>
+
+<!-- Fancier Services & Investment Plans Section -->
 <section class="section" id="services">
   <p class="eyebrow">Explore</p>
   <h2>Services &amp; investment plans</h2>
   <p class="muted">Browse our published investment plans and services below.</p>
-  <div class="cards">
+  <div class="cards" style="gap: 1.5rem;">
     {% for item in listings %}
-    <article class="card">
+    <article class="card plan-card-fancy">
       {% if item.image %}
       <img src="{{ url_for('static', filename='uploads/' + item.image) }}" alt="{{ item.title }}">
       {% endif %}
-      <div class="card-body">
-        <h3>{{ item.title }}</h3>
-        <p>{{ item.description }}</p>
+      <div class="card-body" style="padding: 1.65rem;">
+        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.6rem; border-radius: 999px; margin-bottom: 0.65rem;">Suma Allocation</span>
+        <h3 style="margin-bottom: 0.6rem; color: #11261a;">{{ item.title }}</h3>
+        <p style="color: #374151; line-height: 1.6;">{{ item.description }}</p>
         {% if item.price %}
-        <strong style="display: block; margin-bottom: 1rem;">{{ item.price }}</strong>
+        <strong style="display: block; margin: 1rem 0 1.1rem 0; font-size: 1.2rem; color: #14532d; background: rgba(255, 255, 255, 0.85); padding: 0.55rem 0.8rem; border-radius: 8px; border: 1px solid rgba(22, 163, 74, 0.18);">{{ item.price }}</strong>
         {% endif %}
-        <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="width: 100%; text-align: center;">Invest</a>
+        <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="width: 100%; text-align: center; border-radius: 9px; box-shadow: 0 8px 18px rgba(20, 83, 45, 0.22);">Invest</a>
       </div>
     </article>
     {% else %}
@@ -123,163 +141,102 @@
   </div>
 </section>
 
-<section class="section" style="border: 1px solid #4ade80; padding: 2rem; border-radius: 8px; margin: 2rem auto;">
-  <p class="eyebrow" style="color: #16a34a;">Know our purpose</p>
-  <h2>Driving a sustainable future through strong values</h2>
-  <p class="muted" style="margin-bottom: 1.5rem;">
-    We have a clear, responsible and forward-looking purpose. We strive to be an active part of change and help companies drive their development plans to build a better tomorrow.
-  </p>
-
-  <div class="cards">
-    <article class="card">
-      <div class="card-body">
-        <h3 style="color: #16a34a;">People</h3>
-        <p>We believe that the combined experience, passion and collaboration of our teams are the three pillars that enable us to build strong and productive relationships with our investees, employees and investors.</p>
-      </div>
-    </article>
-    <article class="card">
-      <div class="card-body">
-        <h3 style="color: #16a34a;">Commitment</h3>
-        <p>We pursue excellence with perseverance and in maximum alignment with the interests of our investors, partners and community.</p>
-      </div>
-    </article>
-    <article class="card">
-      <div class="card-body">
-        <h3 style="color: #16a34a;">Responsibility</h3>
-        <p>We strive to generate value for our investors, prioritising both sustainability and ethics in everything we do. As trust managers, we have a responsibility to society and the environment.</p>
-      </div>
-    </article>
-  </div>
-</section>
-
-<section class="section">
-  <p class="eyebrow">Our Team</p>
-  <h2>Experience, Talent and Commitment</h2>
-  <p>At Suma Capital Venture, we work passionately to deliver strong results for our investees, our investors, and society. Our experience enables us to identify investment opportunities and grow successful businesses while applying the best sustainability and digital asset practices.</p>
-</section>
-
 <!-- Awards & Recognition -->
-<section class="section" id="awards">
-  <p class="eyebrow">Awards &amp; Recognition</p>
-  <h2>Milestones &amp; Industry Recognition</h2>
-  <p class="muted" style="margin-bottom: 1.5rem;">
-    Highlights of our commitment to disciplined portfolio strategy, real estate stewardship, and sustainable digital asset practices.
+<section class="section" style="border: 1px solid #4ade80; padding: 2rem; border-radius: 12px; margin: 2rem auto;">
+  <p class="eyebrow">Recognition</p>
+  <h2>Awards &amp; Industry Milestones</h2>
+  <p class="muted" style="margin-bottom: 1.25rem;">
+    Recognized for disciplined capital allocation, sustainability alignment, and client-focused digital asset strategies.
   </p>
-  <div class="cards">
-    <article class="card">
-      <div class="card-body">
-        <span class="eyebrow" style="color: #16a34a;">2025</span>
-        <h3>Sustainable Capital &amp; ESG Excellence</h3>
-        <p>Recognized for integrating environmental responsibility and long-term value creation across structured investment mandates.</p>
-      </div>
-    </article>
-    <article class="card">
-      <div class="card-body">
-        <span class="eyebrow" style="color: #16a34a;">2025</span>
-        <h3>Digital Asset &amp; Real Estate Strategy</h3>
-        <p>Commended for bridging traditional real estate allocation with transparent digital settlement workflows for members.</p>
-      </div>
-    </article>
-    <article class="card">
-      <div class="card-body">
-        <span class="eyebrow" style="color: #16a34a;">2026</span>
-        <h3>Investor Trust &amp; Transparency</h3>
-        <p>Honored for clear reporting, structured plan terms, and responsive member support across active portfolios.</p>
-      </div>
-    </article>
+  <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+    <div class="panel" style="padding: 1.25rem;">
+      <p class="eyebrow" style="margin-bottom: 0.35rem;">2025</p>
+      <h3 style="margin-bottom: 0.35rem;">Responsible Digital Asset Manager</h3>
+      <p class="muted" style="font-size: 0.9rem;">Commended for integrating ESG principles with transparent portfolio reporting.</p>
+    </div>
+    <div class="panel" style="padding: 1.25rem;">
+      <p class="eyebrow" style="margin-bottom: 0.35rem;">2025</p>
+      <h3 style="margin-bottom: 0.35rem;">Emerging Real Estate &amp; Tokenized Tranches</h3>
+      <p class="muted" style="font-size: 0.9rem;">Recognized for structured multi-tier property and digital asset allocations.</p>
+    </div>
+    <div class="panel" style="padding: 1.25rem;">
+      <p class="eyebrow" style="margin-bottom: 0.35rem;">2026</p>
+      <h3 style="margin-bottom: 0.35rem;">Client Service &amp; Security Excellence</h3>
+      <p class="muted" style="font-size: 0.9rem;">Acknowledged for responsive member support and structured verification workflows.</p>
+    </div>
   </div>
 </section>
 
-<!-- Live Global Presence Map -->
-<section class="section" id="map-section">
-  <p class="eyebrow">Barcelona Headquarters</p>
-  <h2>Where We Operate</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Av. Diagonal 640 5F, 08017 Barcelona</p>
-  <div id="live-map" style="width: 100%; height: 340px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1); overflow: hidden; z-index: 1;"></div>
+<!-- Office Location Map -->
+<section class="section">
+  <p class="eyebrow">Headquarters</p>
+  <h2>Av. Diagonal 640 5F, 08017 Barcelona</h2>
+  <p class="muted" style="margin-bottom: 1rem;">Visit or reach out to our Barcelona office.</p>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <div id="sumaMap" style="height: 340px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(22, 101, 52, 0.2);"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      if (typeof L !== "undefined" && document.getElementById("sumaMap")) {
+        const coords = [41.3917, 2.1326];
+        const map = L.map("sumaMap").setView(coords, 15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+        L.marker(coords)
+          .addTo(map)
+          .bindPopup("<strong>Suma Capital Venture</strong><br>Av. Diagonal 640 5F, 08017 Barcelona")
+          .openPopup();
+      }
+    });
+  </script>
 </section>
 
-<section class="section" id="community" style="background: rgba(0,0,0,0.03); padding: 2.5rem 1.5rem; border-radius: 8px;">
-  <div class="panel" style="max-width: 520px; margin: 0 auto; text-align: center;">
-    <h2 style="color: #16a34a; margin-bottom: 0.5rem;">Join Our Community!</h2>
-    <p class="muted" style="margin-bottom: 1.5rem;">
-      Discover how we drive sustainability and digital growth with the latest news, featured projects, and impact stories. Subscribe to our newsletter and be part of the change.
+<!-- Community Updates -->
+<section class="section" id="community">
+  <div class="panel" style="max-width: 680px; margin: 0 auto;">
+    <p class="eyebrow">Community</p>
+    <h2>Stay updated with Suma Capital Venture</h2>
+    <p class="muted" style="margin-bottom: 1.25rem;">
+      Subscribe for updates on new investment plans, market notes, and platform announcements.
     </p>
-    <form method="post" action="{{ url_for('subscribe') }}" style="text-align: left;">
+    <form method="post" action="{{ url_for('subscribe') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Full name *
-        <input name="full_name" required>
+      <label>Full name
+        <input name="full_name" placeholder="Your full name" required>
       </label>
-      <label>Entity *
-        <input name="entity" required>
+      <label>Entity / Role
+        <input name="entity" placeholder="Individual or Organization" required>
       </label>
-      <label>Email *
-        <input type="email" name="email" required>
+      <label>Email address
+        <input type="email" name="email" placeholder="you@example.com" required>
       </label>
-      <button class="button" type="submit" style="width: 100%; margin-top: 1rem;">Subscribe</button>
+      <div style="grid-column: 1 / -1;">
+        <button class="button" type="submit">Subscribe</button>
+      </div>
     </form>
   </div>
 </section>
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  // Fetch live crypto prices from CoinGecko public API
   async function loadCryptoPrices() {
     try {
-      const res = await fetch(
-        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd&include_24hr_change=true'
-      );
+      const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd");
       if (!res.ok) return;
       const data = await res.json();
-
-      const coins = [
-        { id: 'bitcoin', key: 'btc' },
-        { id: 'ethereum', key: 'eth' },
-        { id: 'tether', key: 'usdt' }
-      ];
-
-      coins.forEach(({ id, key }) => {
-        if (!data[id]) return;
-        const priceEl = document.getElementById(`price-${key}`);
-        const changeEl = document.getElementById(`change-${key}`);
-        const price = data[id].usd;
-        const change = data[id].usd_24h_change;
-
-        priceEl.textContent = '$' + Number(price).toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-
-        if (typeof change === 'number') {
-          const sign = change >= 0 ? '+' : '';
-          changeEl.textContent = `${sign}${change.toFixed(2)}% (24h)`;
-          changeEl.style.color = change >= 0 ? '#16a34a' : '#dc2626';
-        }
-      });
-    } catch (err) {
-      console.error('Failed to load crypto prices:', err);
+      if (data.bitcoin && data.bitcoin.usd) {
+        document.getElementById("btcPrice").textContent = "$" + Number(data.bitcoin.usd).toLocaleString();
+      }
+      if (data.ethereum && data.ethereum.usd) {
+        document.getElementById("ethPrice").textContent = "$" + Number(data.ethereum.usd).toLocaleString();
+      }
+      if (data.tether && data.tether.usd) {
+        document.getElementById("usdtPrice").textContent = "$" + Number(data.tether.usd).toFixed(2);
+      }
+    } catch (_) {
+      // Keep fallback labels if offline or rate-limited
     }
   }
-
-  loadCryptoPrices();
-  setInterval(loadCryptoPrices, 60000);
-
-  // Initialize interactive Leaflet map centered on Av. Diagonal 640 5F, 08017 Barcelona
-  document.addEventListener('DOMContentLoaded', () => {
-    const mapContainer = document.getElementById('live-map');
-    if (!mapContainer || typeof L === 'undefined') return;
-
-    const officeCoords = [41.3917, 2.1326];
-    const map = L.map('live-map').setView(officeCoords, 15);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
-
-    L.marker(officeCoords)
-      .addTo(map)
-      .bindPopup('<strong>Suma Capital Venture</strong><br>Av. Diagonal 640 5F, 08017 Barcelona')
-      .openPopup();
-  });
+  document.addEventListener("DOMContentLoaded", loadCryptoPrices);
 </script>
 {% endblock %}
