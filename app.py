@@ -21,7 +21,8 @@ from werkzeug.utils import secure_filename
 
 # Base paths and upload configuration
 BASE = Path(__file__).resolve().parent
-DB_PATH = BASE / "suma_capital.db"
+DATA_DIR = Path("/tmp") if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID") else BASE
+DB_PATH = DATA_DIR / "suma_capital.db"
 UPLOAD_DIR = BASE / "static" / "uploads"
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
@@ -296,40 +297,17 @@ def logout():
 @member_required
 def member_dashboard():
     with db() as con:
-        user = con.execute(
-            "SELECT * FROM users WHERE id=?", (session["user_id"],)
-        ).fetchone()
+        user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
         referral_code = user["referral_code"]
         if not referral_code:
             referral_code = f"SCV-{secrets.token_hex(3).upper()}"
-            con.execute(
-                "UPDATE users SET referral_code=? WHERE id=?",
-                (referral_code, user["id"]),
-            )
-            user = con.execute(
-                "SELECT * FROM users WHERE id=?", (session["user_id"],)
-            ).fetchone()
-        referral_count = con.execute(
-            "SELECT COUNT(*) FROM users WHERE referred_by=?",
-            (session["user_id"],),
-        ).fetchone()[0]
-        count = con.execute(
-            "SELECT COUNT(*) FROM listings WHERE published=1"
-        ).fetchone()[0]
-        investments = con.execute(
-            "SELECT * FROM investments WHERE user_id=? ORDER BY id DESC",
-            (session["user_id"],),
-        ).fetchall()
+            con.execute("UPDATE users SET referral_code=? WHERE id=?", (referral_code, user["id"]))
+            user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
+        referral_count = con.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (session["user_id"],)).fetchone()[0]
+        count = con.execute("SELECT COUNT(*) FROM listings WHERE published=1").fetchone()[0]
+        investments = con.execute("SELECT * FROM investments WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
     referral_link = url_for("register", ref=referral_code, _external=True)
-    return render_template(
-        "member.html",
-        user=user,
-        listing_count=count,
-        investments=investments,
-        referral_code=referral_code,
-        referral_link=referral_link,
-        referral_count=referral_count,
-    )
+    return render_template("member.html", user=user, listing_count=count, investments=investments, referral_code=referral_code, referral_link=referral_link, referral_count=referral_count)
 
 
 @app.route("/member/profile", methods=["POST"])
@@ -340,9 +318,7 @@ def update_profile():
         flash("Display name cannot be blank.")
     else:
         with db() as con:
-            con.execute(
-                "UPDATE users SET name=? WHERE id=?", (name, session["user_id"])
-            )
+            con.execute("UPDATE users SET name=? WHERE id=?", (name, session["user_id"]))
         flash("Profile updated.")
     return redirect(url_for("member_dashboard"))
 
@@ -353,18 +329,13 @@ def change_password():
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
     with db() as con:
-        user = con.execute(
-            "SELECT * FROM users WHERE id=?", (session["user_id"],)
-        ).fetchone()
+        user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
         if not check_password_hash(user["password_hash"], current):
             flash("Current password is incorrect.")
         elif len(new) < 10:
             flash("New password must be at least 10 characters.")
         else:
-            con.execute(
-                "UPDATE users SET password_hash=? WHERE id=?",
-                (generate_password_hash(new), session["user_id"]),
-            )
+            con.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new), session["user_id"]))
             flash("Password changed.")
     return redirect(url_for("member_dashboard"))
 
@@ -375,17 +346,9 @@ def checkout(item_id=None):
     p = ("Investment Plan", "Crypto Investment", "Suma Capital Venture", "$0.00")
     if item_id is not None:
         with db() as con:
-            item = con.execute(
-                "SELECT title, description, price FROM listings WHERE id=? AND published=1",
-                (item_id,),
-            ).fetchone()
+            item = con.execute("SELECT title, description, price FROM listings WHERE id=? AND published=1", (item_id,)).fetchone()
         if item:
-            p = (
-                item["title"],
-                item["description"],
-                "Crypto Investment",
-                item["price"] or "$0.00",
-            )
+            p = (item["title"], item["description"], "Crypto Investment", item["price"] or "$0.00")
 
     if request.method == "POST":
         plan_title = request.form.get("plan_title", p[0]).strip() or p[0]
@@ -393,23 +356,12 @@ def checkout(item_id=None):
         crypto = request.form.get("crypto", "Bitcoin (BTC)").strip()
         tx_hash = request.form.get("tx_hash", "").strip()
         user_id = session.get("user_id")
-
         with db() as con:
             con.execute(
-                """INSERT INTO investments(user_id, plan_title, amount, crypto, tx_hash, status, created_at)
-                   VALUES(?, ?, ?, ?, ?, 'pending', ?)""",
-                (
-                    user_id,
-                    plan_title,
-                    amount,
-                    crypto,
-                    tx_hash,
-                    datetime.now(timezone.utc).isoformat(),
-                ),
+                "INSERT INTO investments(user_id, plan_title, amount, crypto, tx_hash, status, created_at) VALUES(?, ?, ?, ?, ?, 'pending', ?)",
+                (user_id, plan_title, amount, crypto, tx_hash, datetime.now(timezone.utc).isoformat()),
             )
-        flash(
-            f"Thank you for investing! Your {crypto} request for {plan_title} ({amount}) has been received and is pending review."
-        )
+        flash(f"Thank you for investing! Your {crypto} request for {plan_title} ({amount}) has been received and is pending review.")
         if user_id:
             return redirect(url_for("member_dashboard"))
         return redirect(url_for("checkout", item_id=item_id) if item_id else url_for("checkout"))
@@ -426,9 +378,7 @@ def admin_login():
         password = request.form.get("password", "")
         if not expected_user or not expected_pass:
             flash("Admin credentials are not configured. Set ADMIN_USERNAME and ADMIN_PASSWORD.")
-        elif hmac.compare_digest(username, expected_user) and hmac.compare_digest(
-            password, expected_pass
-        ):
+        elif hmac.compare_digest(username, expected_user) and hmac.compare_digest(password, expected_pass):
             session.clear()
             session["is_admin"] = True
             return redirect(url_for("admin_dashboard"))
@@ -448,29 +398,14 @@ def admin_logout():
 @admin_required
 def admin_dashboard():
     with db() as con:
-        users = con.execute(
-            "SELECT id,name,email,created_at,status FROM users ORDER BY id DESC"
-        ).fetchall()
+        users = con.execute("SELECT id,name,email,created_at,status FROM users ORDER BY id DESC").fetchall()
         listings = con.execute("SELECT * FROM listings ORDER BY id DESC").fetchall()
         investments = con.execute(
-            """SELECT i.*, u.name AS user_name, u.email AS user_email
-               FROM investments i
-               LEFT JOIN users u ON i.user_id = u.id
-               ORDER BY i.id DESC"""
+            "SELECT i.*, u.name AS user_name, u.email AS user_email FROM investments i LEFT JOIN users u ON i.user_id = u.id ORDER BY i.id DESC"
         ).fetchall()
         total = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        active = con.execute(
-            "SELECT COUNT(*) FROM users WHERE status='active'"
-        ).fetchone()[0]
-    return render_template(
-        "admin.html",
-        users=users,
-        listings=listings,
-        investments=investments,
-        total=total,
-        active=active,
-        content=get_content(),
-    )
+        active = con.execute("SELECT COUNT(*) FROM users WHERE status='active'").fetchone()[0]
+    return render_template("admin.html", users=users, listings=listings, investments=investments, total=total, active=active, content=get_content())
 
 
 @app.route("/admin/investment/<int:inv_id>/status", methods=["POST"])
@@ -504,14 +439,7 @@ def add_listing():
         with db() as con:
             con.execute(
                 "INSERT INTO listings(title,description,price,image,published,created_at) VALUES(?,?,?,?,?,?)",
-                (
-                    title,
-                    description,
-                    price,
-                    image_name,
-                    published,
-                    datetime.now(timezone.utc).isoformat(),
-                ),
+                (title, description, price, image_name, published, datetime.now(timezone.utc).isoformat()),
             )
         flash("Listing added.")
     else:
@@ -523,9 +451,7 @@ def add_listing():
 @admin_required
 def delete_listing(item_id):
     with db() as con:
-        item = con.execute(
-            "SELECT image FROM listings WHERE id=?", (item_id,)
-        ).fetchone()
+        item = con.execute("SELECT image FROM listings WHERE id=?", (item_id,)).fetchone()
         con.execute("DELETE FROM listings WHERE id=?", (item_id,))
     if item and item["image"]:
         try:
@@ -540,10 +466,7 @@ def delete_listing(item_id):
 @admin_required
 def toggle_listing(item_id):
     with db() as con:
-        con.execute(
-            "UPDATE listings SET published=CASE published WHEN 1 THEN 0 ELSE 1 END WHERE id=?",
-            (item_id,),
-        )
+        con.execute("UPDATE listings SET published=CASE published WHEN 1 THEN 0 ELSE 1 END WHERE id=?", (item_id,))
     flash("Listing visibility updated.")
     return redirect(url_for("admin_dashboard"))
 
@@ -551,4 +474,29 @@ def toggle_listing(item_id):
 @app.route("/admin/content", methods=["POST"])
 @admin_required
 def update_content():
-    headline = request.form.get("headl
+    headline = request.form.get("headline", "").strip()
+    subheadline = request.form.get("subheadline", "").strip()
+    about = request.form.get("about", "").strip()
+    if headline and subheadline and about:
+        with db() as con:
+            con.execute("UPDATE site_content SET headline=?,subheadline=?,about=? WHERE id=1", (headline, subheadline, about))
+        flash("Homepage content updated.")
+    else:
+        flash("All homepage content fields are required.")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/user/<int:user_id>/status", methods=["POST"])
+@admin_required
+def update_user_status(user_id):
+    status = request.form.get("status")
+    if status not in {"active", "suspended"}:
+        abort(400)
+    with db() as con:
+        con.execute("UPDATE users SET status=? WHERE id=?", (status, user_id))
+    flash("Member status updated.")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.errorhandler(400)
+def bad_request(
