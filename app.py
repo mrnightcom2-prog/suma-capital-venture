@@ -58,8 +58,11 @@ def init_db():
                     name TEXT NOT NULL,
                     email TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
+                    referral_code TEXT UNIQUE,
+                    referred_by INTEGER,
                     created_at TEXT NOT NULL,
-                    status TEXT NOT NULL DEFAULT 'active'
+                    status TEXT NOT NULL DEFAULT 'active',
+                    FOREIGN KEY (referred_by) REFERENCES users (id)
                 )"""
             )
             con.execute(
@@ -117,6 +120,26 @@ def init_db():
             if "status" not in cols:
                 con.execute(
                     "ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'"
+                )
+            if "referral_code" not in cols:
+                con.execute(
+                    "ALTER TABLE users ADD COLUMN referral_code TEXT"
+                )
+            if "referred_by" not in cols:
+                con.execute(
+                    "ALTER TABLE users ADD COLUMN referred_by INTEGER"
+                )
+            con.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)"
+            )
+            users_without_code = con.execute(
+                "SELECT id FROM users WHERE referral_code IS NULL OR referral_code = ''"
+            ).fetchall()
+            for u in users_without_code:
+                code = f"SCV-{secrets.token_hex(3).upper()}"
+                con.execute(
+                    "UPDATE users SET referral_code=? WHERE id=?",
+                    (code, u["id"]),
                 )
     except sqlite3.Error as exc:
         app.logger.error("Database initialization warning: %s", exc)
@@ -208,21 +231,32 @@ def subscribe():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    ref_code = (request.args.get("ref") or request.form.get("ref") or "").strip().upper()
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         if not name or not email or len(password) < 10:
             flash("Enter your name and email. Passwords must be at least 10 characters.")
-            return render_template("register.html")
+            return render_template("register.html", ref_code=ref_code)
         try:
             with db() as con:
+                referrer = None
+                if ref_code:
+                    referrer = con.execute(
+                        "SELECT id FROM users WHERE UPPER(referral_code)=?",
+                        (ref_code,),
+                    ).fetchone()
+                new_code = f"SCV-{secrets.token_hex(3).upper()}"
                 con.execute(
-                    "INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)",
+                    """INSERT INTO users(name,email,password_hash,referral_code,referred_by,created_at)
+                       VALUES(?,?,?,?,?,?)""",
                     (
                         name,
                         email,
                         generate_password_hash(password),
+                        new_code,
+                        referrer["id"] if referrer else None,
                         datetime.now(timezone.utc).isoformat(),
                     ),
                 )
@@ -230,7 +264,7 @@ def register():
             return redirect(url_for("login"))
         except sqlite3.IntegrityError:
             flash("An account with that email already exists.")
-    return render_template("register.html")
+    return render_template("register.html", ref_code=ref_code)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -265,6 +299,20 @@ def member_dashboard():
         user = con.execute(
             "SELECT * FROM users WHERE id=?", (session["user_id"],)
         ).fetchone()
+        referral_code = user["referral_code"]
+        if not referral_code:
+            referral_code = f"SCV-{secrets.token_hex(3).upper()}"
+            con.execute(
+                "UPDATE users SET referral_code=? WHERE id=?",
+                (referral_code, user["id"]),
+            )
+            user = con.execute(
+                "SELECT * FROM users WHERE id=?", (session["user_id"],)
+            ).fetchone()
+        referral_count = con.execute(
+            "SELECT COUNT(*) FROM users WHERE referred_by=?",
+            (session["user_id"],),
+        ).fetchone()[0]
         count = con.execute(
             "SELECT COUNT(*) FROM listings WHERE published=1"
         ).fetchone()[0]
@@ -272,11 +320,15 @@ def member_dashboard():
             "SELECT * FROM investments WHERE user_id=? ORDER BY id DESC",
             (session["user_id"],),
         ).fetchall()
+    referral_link = url_for("register", ref=referral_code, _external=True)
     return render_template(
         "member.html",
         user=user,
         listing_count=count,
         investments=investments,
+        referral_code=referral_code,
+        referral_link=referral_link,
+        referral_count=referral_count,
     )
 
 
@@ -499,50 +551,4 @@ def toggle_listing(item_id):
 @app.route("/admin/content", methods=["POST"])
 @admin_required
 def update_content():
-    headline = request.form.get("headline", "").strip()
-    subheadline = request.form.get("subheadline", "").strip()
-    about = request.form.get("about", "").strip()
-    if headline and subheadline and about:
-        with db() as con:
-            con.execute(
-                "UPDATE site_content SET headline=?,subheadline=?,about=? WHERE id=1",
-                (headline, subheadline, about),
-            )
-        flash("Homepage content updated.")
-    else:
-        flash("All homepage content fields are required.")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/user/<int:user_id>/status", methods=["POST"])
-@admin_required
-def update_user_status(user_id):
-    status = request.form.get("status")
-    if status not in {"active", "suspended"}:
-        abort(400)
-    with db() as con:
-        con.execute("UPDATE users SET status=? WHERE id=?", (status, user_id))
-    flash("Member status updated.")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.errorhandler(400)
-def bad_request(error):
-    return (
-        render_template(
-            "error.html",
-            code=400,
-            message=getattr(error, "description", "Bad request"),
-        ),
-        400,
-    )
-
-
-@app.errorhandler(404)
-def not_found(error):
-    return render_template("error.html", code=404, message="Page not found"), 404
-
-
-if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
-    
+    headline = request.form.get("headline", "").
