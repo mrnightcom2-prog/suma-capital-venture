@@ -7,7 +7,7 @@
     <p class="lead">{{ content.subheadline }}</p>
     <div class="actions">
       <a class="button" href="{{ url_for('register') }}">Create an account</a>
-      <a class="button secondary" href="{{ url_for('checkout') }}">Invest now</a>
+      <a class="button secondary" href="{{ url_for('plans') }}">Invest now</a>
     </div>
   </div>
   <div class="hero-art">
@@ -108,9 +108,9 @@
 
 <!-- Live Global Presence Map -->
 <section class="section" id="map-section">
-  <p class="eyebrow">Global Presence</p>
+  <p class="eyebrow">Barcelona Headquarters</p>
   <h2>Where We Operate</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Explore our interactive office and investment presence map.</p>
+  <p class="muted" style="margin-bottom: 1rem;">Av. Diagonal 640 5F, 08017 Barcelona</p>
   <div id="live-map" style="width: 100%; height: 340px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1); overflow: hidden; z-index: 1;"></div>
 </section>
 
@@ -180,26 +180,22 @@
   loadCryptoPrices();
   setInterval(loadCryptoPrices, 60000);
 
-  // Initialize interactive Leaflet map
+  // Initialize interactive Leaflet map centered on Av. Diagonal 640 5F, 08017 Barcelona
   document.addEventListener('DOMContentLoaded', () => {
     const mapContainer = document.getElementById('live-map');
     if (!mapContainer || typeof L === 'undefined') return;
 
-    const map = L.map('live-map').setView([20, 10], 2);
+    const officeCoords = [41.3917, 2.1326];
+    const map = L.map('live-map').setView(officeCoords, 15);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    const locations = [
-      { name: 'Suma Capital Venture — Europe Hub', coords: [41.3874, 2.1686] },
-      { name: 'West Africa Office — Lagos', coords: [6.5244, 3.3792] },
-      { name: 'North America Desk — New York', coords: [40.7128, -74.0060] }
-    ];
-
-    locations.forEach((loc) => {
-      L.marker(loc.coords).addTo(map).bindPopup(`<strong>${loc.name}</strong>`);
-    });
+    L.marker(officeCoords)
+      .addTo(map)
+      .bindPopup('<strong>Suma Capital Venture</strong><br>Av. Diagonal 640 5F, 08017 Barcelona')
+      .openPopup();
   });
 </script>
 {% endblock %}
