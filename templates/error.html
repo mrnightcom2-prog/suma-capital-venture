@@ -1,1 +1,11 @@
-{% extends "base.html" %}{% block content %}<section class="section"><p class="eyebrow">Request error</p><h1>{{ code }}</h1><p>{{ message }}</p><a class="button" href="{{ url_for('home') }}">Return home</a></section>{% endblock %}
+{% extends "base.html" %}
+{% block content %}
+<section class="section" style="text-align: center;">
+  <div class="panel" style="max-width: 420px; margin: 0 auto;">
+    <p class="eyebrow">Error {{ code }}</p>
+    <h1>Something went wrong</h1>
+    <p class="muted" style="margin: 1rem 0;">{{ message }}</p>
+    <a class="button" href="{{ url_for('home') }}">Back to home</a>
+  </div>
+</section>
+{% endblock %}
