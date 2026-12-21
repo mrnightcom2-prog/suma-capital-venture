@@ -551,4 +551,4 @@ def toggle_listing(item_id):
 @app.route("/admin/content", methods=["POST"])
 @admin_required
 def update_content():
-    headline = request.form.get("headline", "").
+    headline = request.form.get("headl
