@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="hero">
+  <div class="hero-motion-bg" aria-hidden="true"></div>
   <div class="hero-copy">
     <p class="eyebrow">About us</p>
     <h1>{{ content.headline }}</h1>
@@ -18,6 +19,57 @@
     <span>BUILD WITH PURPOSE</span>
   </div>
 </section>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-motion-bg {
+    position: absolute;
+    inset: -12%;
+    z-index: 0;
+    background-image:
+      linear-gradient(180deg, rgba(16, 28, 20, 0.45) 0%, rgba(16, 28, 20, 0.68) 100%),
+      url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80");
+    background-size: cover;
+    background-position: center center;
+    animation: forestDrift 24s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .hero-copy,
+  .hero-art {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero-copy .eyebrow,
+  .hero-copy h1,
+  .hero-copy .lead {
+    color: #ffffff;
+  }
+
+  @keyframes forestDrift {
+    0% {
+      transform: scale(1.04) translate3d(-2%, -1.5%, 0);
+    }
+    50% {
+      transform: scale(1.12) translate3d(1.5%, 1%, 0);
+    }
+    100% {
+      transform: scale(1.07) translate3d(2%, -1%, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-motion-bg {
+      animation: none;
+      transform: scale(1.05);
+    }
+  }
+</style>
 
 <!-- Live Crypto Prices Ticker -->
 <section class="section" style="padding-top: 1.5rem; padding-bottom: 1.5rem;">
@@ -104,6 +156,38 @@
   <p class="eyebrow">Our Team</p>
   <h2>Experience, Talent and Commitment</h2>
   <p>At Suma Capital Venture, we work passionately to deliver strong results for our investees, our investors, and society. Our experience enables us to identify investment opportunities and grow successful businesses while applying the best sustainability and digital asset practices.</p>
+</section>
+
+<!-- Awards & Recognition -->
+<section class="section" id="awards">
+  <p class="eyebrow">Awards &amp; Recognition</p>
+  <h2>Milestones &amp; Industry Recognition</h2>
+  <p class="muted" style="margin-bottom: 1.5rem;">
+    Highlights of our commitment to disciplined portfolio strategy, real estate stewardship, and sustainable digital asset practices.
+  </p>
+  <div class="cards">
+    <article class="card">
+      <div class="card-body">
+        <span class="eyebrow" style="color: #16a34a;">2025</span>
+        <h3>Sustainable Capital &amp; ESG Excellence</h3>
+        <p>Recognized for integrating environmental responsibility and long-term value creation across structured investment mandates.</p>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-body">
+        <span class="eyebrow" style="color: #16a34a;">2025</span>
+        <h3>Digital Asset &amp; Real Estate Strategy</h3>
+        <p>Commended for bridging traditional real estate allocation with transparent digital settlement workflows for members.</p>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-body">
+        <span class="eyebrow" style="color: #16a34a;">2026</span>
+        <h3>Investor Trust &amp; Transparency</h3>
+        <p>Honored for clear reporting, structured plan terms, and responsive member support across active portfolios.</p>
+      </div>
+    </article>
+  </div>
 </section>
 
 <!-- Live Global Presence Map -->
