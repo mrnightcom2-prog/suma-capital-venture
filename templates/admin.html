@@ -1,5 +1,126 @@
-{% extends "base.html" %}{% block content %}<section class="section"><div class="admin-head"><div><p class="eyebrow">Control centre</p><h1>Admin dashboard</h1><p class="muted">Manage public website content, listings and member account status.</p></div><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary">Log out</button></form></div><div class="stats"><div><strong>{{ total }}</strong><span>Registered members</span></div><div><strong>{{ active }}</strong><span>Active members</span></div><div><strong>{{ listings|length }}</strong><span>Total listings</span></div></div>
-<div class="panel"><h2>Homepage content</h2><form method="post" action="{{ url_for('update_content') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label>Headline<input name="headline" value="{{ content.headline }}" required></label><label>Subheadline<textarea name="subheadline" required>{{ content.subheadline }}</textarea></label><label>About text<textarea name="about" required>{{ content.about }}</textarea></label><button class="button">Save homepage</button></form></div>
-<div class="panel"><h2>Add a service or listing</h2><form method="post" enctype="multipart/form-data" action="{{ url_for('add_listing') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><div class="two"><label>Title<input name="title" required></label><label>Price / fee label (optional)<input name="price" placeholder="e.g. Contact us"></label></div><label>Description<textarea name="description" required></textarea></label><label>Image (optional)<input type="file" name="image" accept=".png,.jpg,.jpeg,.webp,.gif"></label><label class="check"><input type="checkbox" name="published" checked> Publish immediately</label><button class="button">Add listing</button></form></div>
-<div class="panel"><h2>Published and draft listings</h2>{% for item in listings %}<div class="row"><div><strong>{{ item.title }}</strong><p class="muted">{{ item.description[:130] }}</p><small>{{ 'Published' if item.published else 'Draft' }}</small></div><div class="row-actions"><form method="post" action="{{ url_for('toggle_listing', item_id=item.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary small">{{ 'Unpublish' if item.published else 'Publish' }}</button></form><form method="post" action="{{ url_for('delete_listing', item_id=item.id) }}" onsubmit="return confirm('Delete this listing?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button danger small">Delete</button></form></div></div>{% else %}<p class="muted">No listings have been added.</p>{% endfor %}</div>
-<div class="panel"><h2>Member accounts</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for user in users %}<tr><td>{{ user.name }}</td><td>{{ user.email }}</td><td>{{ user.created_at[:10] }}</td><td>{{ user.status|title }}</td><td><form method="post" action="{{ url_for('update_user_status', user_id=user.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ 'suspended' if user.status == 'active' else 'active' }}"><button class="button secondary small">{{ 'Suspend' if user.status == 'active' else 'Activate' }}</button></form></td></tr>{% else %}<tr><td colspan="5">No registered members yet.</td></tr>{% endfor %}</tbody></table></div></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block content %}
+<section class="section dashboard">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <p class="eyebrow">Admin Panel</p>
+      <h1>Dashboard</h1>
+    </div>
+    <form method="post" action="{{ url_for('admin_logout') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="button secondary" type="submit">Log out</button>
+    </form>
+  </div>
+
+  <div class="stats" style="margin: 1.5rem 0;">
+    <div><strong>{{ total }}</strong><span>Total members</span></div>
+    <div><strong>{{ active }}</strong><span>Active members</span></div>
+    <div><strong>{{ listings|length }}</strong><span>Listings</span></div>
+    <div><strong>{{ investments|length }}</strong><span>Investments</span></div>
+  </div>
+
+  <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
+    <h2>Investment requests</h2>
+    {% if investments %}
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+      <thead>
+        <tr>
+          <th style="padding: 0.5rem;">Member</th>
+          <th style="padding: 0.5rem;">Plan</th>
+          <th style="padding: 0.5rem;">Amount</th>
+          <th style="padding: 0.5rem;">Crypto</th>
+          <th style="padding: 0.5rem;">Tx Hash</th>
+          <th style="padding: 0.5rem;">Status</th>
+          <th style="padding: 0.5rem;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in investments %}
+        <tr>
+          <td style="padding: 0.5rem;">{{ inv.user_name or 'Guest' }}</td>
+          <td style="padding: 0.5rem;">{{ inv.plan_title }}</td>
+          <td style="padding: 0.5rem;">{{ inv.amount }}</td>
+          <td style="padding: 0.5rem;">{{ inv.crypto }}</td>
+          <td style="padding: 0.5rem; word-break: break-all;">{{ inv.tx_hash or '—' }}</td>
+          <td style="padding: 0.5rem;"><strong>{{ inv.status|title }}</strong></td>
+          <td style="padding: 0.5rem;">
+            <form method="post" action="{{ url_for('update_investment_status', inv_id=inv.id) }}" style="display: inline-flex; gap: 0.35rem;">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="button" name="status" value="approved" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Approve</button>
+              <button class="button secondary" name="status" value="rejected" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No investment requests yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="settings-grid">
+    <form class="panel" method="post" action="{{ url_for('add_listing') }}" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <h2>Add investment plan</h2>
+      <label>Title<input name="title" required></label>
+      <label>Description<textarea name="description" required></textarea></label>
+      <label>Price / Min Amount<input name="price" placeholder="$500"></label>
+      <label>Image (optional)<input type="file" name="image" accept="image/*"></label>
+      <label style="display: flex; align-items: center; gap: 0.5rem;">
+        <input type="checkbox" name="published" checked style="width: auto;"> Published
+      </label>
+      <button class="button" type="submit">Add listing</button>
+    </form>
+
+    <form class="panel" method="post" action="{{ url_for('update_content') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <h2>Homepage content</h2>
+      <label>Headline<input name="headline" value="{{ content.headline }}" required></label>
+      <label>Subheadline<input name="subheadline" value="{{ content.subheadline }}" required></label>
+      <label>About<textarea name="about" required>{{ content.about }}</textarea></label>
+      <button class="button" type="submit">Save content</button>
+    </form>
+  </div>
+
+  <div class="panel" style="margin-top: 1.5rem; overflow-x: auto;">
+    <h2>Manage listings</h2>
+    {% for item in listings %}
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid rgba(0,0,0,0.08); gap: 1rem;">
+      <div>
+        <strong>{{ item.title }}</strong> ({{ item.price or 'No price' }})
+        &mdash; <span class="muted">{{ 'Published' if item.published else 'Hidden' }}</span>
+      </div>
+      <div style="display: flex; gap: 0.4rem;">
+        <form method="post" action="{{ url_for('toggle_listing', item_id=item.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="button secondary" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Toggle</button>
+        </form>
+        <form method="post" action="{{ url_for('delete_listing', item_id=item.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="button secondary" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <p class="muted">No listings yet.</p>
+    {% endfor %}
+  </div>
+
+  <div class="panel" style="margin-top: 1.5rem; overflow-x: auto;">
+    <h2>Members</h2>
+    {% for u in users %}
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid rgba(0,0,0,0.08); gap: 1rem;">
+      <div><strong>{{ u.name }}</strong> &middot; {{ u.email }} &middot; <em>{{ u.status }}</em></div>
+      <form method="post" action="{{ url_for('update_user_status', user_id=u.id) }}" style="display: inline-flex; gap: 0.35rem;">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="button secondary" name="status" value="active" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Activate</button>
+        <button class="button secondary" name="status" value="suspended" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Suspend</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="muted">No members registered yet.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
