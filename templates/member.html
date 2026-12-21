@@ -6,7 +6,7 @@
   <p class="muted">Your account overview, investment requests, and settings.</p>
 
   <div class="actions" style="margin: 1rem 0 1.5rem 0;">
-    <a class="button" href="{{ url_for('checkout') }}">Invest Now</a>
+    <a class="button" href="{{ url_for('plans') }}">Invest Now</a>
   </div>
 
   <div class="stats">
@@ -15,16 +15,34 @@
       <span>Your investments</span>
     </div>
     <div>
+      <strong>{{ referral_count }}</strong>
+      <span>Referred members</span>
+    </div>
+    <div>
       <strong>{{ listing_count }}</strong>
       <span>Published plans</span>
     </div>
     <div>
-      <strong>{{ user.created_at[:10] }}</strong>
-      <span>Member since</span>
-    </div>
-    <div>
       <strong>{{ user.status|title }}</strong>
       <span>Account status</span>
+    </div>
+  </div>
+
+  <div class="panel" style="margin: 1.5rem 0;">
+    <h2>Your referral link</h2>
+    <p class="muted" style="margin-bottom: 0.75rem;">
+      Share your referral code (<strong>{{ referral_code }}</strong>) or invite link to bring new members to Suma Capital Venture.
+    </p>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+      <input
+        id="referralLinkInput"
+        type="text"
+        readonly
+        value="{{ referral_link }}"
+        style="flex: 1; min-width: 220px;"
+      >
+      <button type="button" class="button" onclick="copyReferralLink()">Copy link</button>
+      <span id="referralCopyStatus" class="muted" style="font-size: 0.85rem;"></span>
     </div>
   </div>
 
@@ -58,28 +76,70 @@
     {% endif %}
   </div>
 
-  <div class="settings-grid">
-    <form class="panel" method="post" action="{{ url_for('update_profile') }}">
+  <div class="panel" style="margin: 1.5rem 0;">
+    <h2>Request a withdrawal</h2>
+    <form method="post" action="{{ url_for('request_withdrawal') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 1.25rem;">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <h2>Profile settings</h2>
-      <label>Display name
-        <input name="name" value="{{ user.name }}" required>
+      <label>Asset
+        <select name="asset">
+          <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
+          <option value="Ethereum (ETH)">Ethereum (ETH)</option>
+          <option value="Tether (USDT)">Tether (USDT)</option>
+        </select>
       </label>
-      <p class="muted" style="overflow-wrap: anywhere;">Email: {{ user.email }}</p>
-      <button class="button" type="submit">Save profile</button>
+      <label>Amount (USD)
+        <input name="amount" placeholder="$500" required>
+      </label>
+      <label>Destination Wallet Address
+        <input name="destination_address" placeholder="Your wallet address" required>
+      </label>
+      <button class="button" type="submit">Submit Request</button>
     </form>
 
-    <form class="panel" method="post" action="{{ url_for('change_password') }}">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <h2>Change password</h2>
-      <label>Current password
-        <input type="password" name="current_password" required>
-      </label>
-      <label>New password (10+ characters)
-        <input type="password" name="new_password" minlength="10" required>
-      </label>
-      <button class="button" type="submit">Update password</button>
-    </form>
+    {% if withdrawals %}
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+      <thead>
+        <tr>
+          <th style="padding: 0.5rem;">Asset</th>
+          <th style="padding: 0.5rem;">Amount</th>
+          <th style="padding: 0.5rem;">Destination</th>
+          <th style="padding: 0.5rem;">Status</th>
+          <th style="padding: 0.5rem;">Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for wd in withdrawals %}
+        <tr>
+          <td style="padding: 0.5rem;">{{ wd.asset }}</td>
+          <td style="padding: 0.5rem;">{{ wd.amount }}</td>
+          <td style="padding: 0.5rem; word-break: break-all;">{{ wd.destination_address }}</td>
+          <td style="padding: 0.5rem;"><strong>{{ wd.status|title }}</strong></td>
+          <td style="padding: 0.5rem;">{{ wd.created_at[:10] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No withdrawal requests submitted yet.</p>
+    {% endif %}
   </div>
 </section>
+
+<script>
+  function copyReferralLink() {
+    const input = document.getElementById("referralLinkInput");
+    const status = document.getElementById("referralCopyStatus");
+    if (!input) return;
+    input.select();
+    input.setSelectionRange(0, 99999);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(input.value).then(() => {
+        if (status) status.textContent = "Copied!";
+      });
+    } else {
+      document.execCommand("copy");
+      if (status) status.textContent = "Copied!";
+    }
+  }
+</script>
 {% endblock %}
