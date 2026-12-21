@@ -91,6 +91,18 @@ def init_db():
                 )"""
             )
             con.execute(
+                """CREATE TABLE IF NOT EXISTS withdrawals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    asset TEXT NOT NULL,
+                    amount TEXT NOT NULL,
+                    destination_address TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users (id)
+                )"""
+            )
+            con.execute(
                 """CREATE TABLE IF NOT EXISTS subscribers (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     full_name TEXT NOT NULL,
@@ -141,6 +153,20 @@ def init_db():
                 con.execute(
                     "UPDATE users SET referral_code=? WHERE id=?",
                     (code, u["id"]),
+                )
+            existing_listings = con.execute("SELECT COUNT(*) FROM listings").fetchone()[0]
+            if existing_listings == 0:
+                now = datetime.now(timezone.utc).isoformat()
+                default_plans = [
+                    ("SC Foundation", "Entry-level allocation designed for short-term compounding and liquidity. Duration: 7 days.", "$100–$999", "", 1, now),
+                    ("SC Growth", "Balanced growth plan for expanding digital asset portfolios. Duration: 14 days.", "$1,000–$9,999", "", 1, now),
+                    ("SC Premium", "High-priority portfolio allocation with dedicated support. Duration: 30 days.", "$10,000–$19,999", "", 1, now),
+                    ("SC Real Estate – Select", "Long-term property-backed investment tranche. Duration: 1 year.", "$20,000–$49,999", "", 1, now),
+                    ("SC Real Estate – Elite", "Institutional-grade real estate allocation with priority reporting. Duration: 1 year.", "$50,000–$100,000", "", 1, now),
+                ]
+                con.executemany(
+                    "INSERT INTO listings(title, description, price, image, published, created_at) VALUES(?, ?, ?, ?, ?, ?)",
+                    default_plans,
                 )
     except sqlite3.Error as exc:
         app.logger.error("Database initialization warning: %s", exc)
@@ -208,9 +234,33 @@ def allowed_file(filename):
 def home():
     with db() as con:
         listings = con.execute(
-            "SELECT * FROM listings WHERE published=1 ORDER BY id DESC"
+            "SELECT * FROM listings WHERE published=1 ORDER BY id ASC"
         ).fetchall()
     return render_template("home.html", content=get_content(), listings=listings)
+
+
+@app.route("/plans")
+def plans():
+    with db() as con:
+        listings = con.execute(
+            "SELECT * FROM listings WHERE published=1 ORDER BY id ASC"
+        ).fetchall()
+    return render_template("plans.html", listings=listings)
+
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.route("/risk-disclosure")
+def risk_disclosure():
+    return render_template("risk_disclosure.html")
 
 
 @app.route("/subscribe", methods=["POST"])
@@ -306,8 +356,36 @@ def member_dashboard():
         referral_count = con.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (session["user_id"],)).fetchone()[0]
         count = con.execute("SELECT COUNT(*) FROM listings WHERE published=1").fetchone()[0]
         investments = con.execute("SELECT * FROM investments WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
+        withdrawals = con.execute("SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
     referral_link = url_for("register", ref=referral_code, _external=True)
-    return render_template("member.html", user=user, listing_count=count, investments=investments, referral_code=referral_code, referral_link=referral_link, referral_count=referral_count)
+    return render_template(
+        "member.html",
+        user=user,
+        listing_count=count,
+        investments=investments,
+        withdrawals=withdrawals,
+        referral_code=referral_code,
+        referral_link=referral_link,
+        referral_count=referral_count,
+    )
+
+
+@app.route("/member/withdraw", methods=["POST"])
+@member_required
+def request_withdrawal():
+    asset = request.form.get("asset", "USDT").strip()
+    amount = request.form.get("amount", "").strip()
+    destination = request.form.get("destination_address", "").strip()
+    if not amount or not destination:
+        flash("Please provide both the withdrawal amount and destination wallet address.")
+        return redirect(url_for("member_dashboard"))
+    with db() as con:
+        con.execute(
+            "INSERT INTO withdrawals(user_id, asset, amount, destination_address, status, created_at) VALUES(?, ?, ?, ?, 'pending', ?)",
+            (session["user_id"], asset, amount, destination, datetime.now(timezone.utc).isoformat()),
+        )
+    flash("Withdrawal request submitted and is pending admin review.")
+    return redirect(url_for("member_dashboard"))
 
 
 @app.route("/member/profile", methods=["POST"])
@@ -399,13 +477,37 @@ def admin_logout():
 def admin_dashboard():
     with db() as con:
         users = con.execute("SELECT id,name,email,created_at,status FROM users ORDER BY id DESC").fetchall()
-        listings = con.execute("SELECT * FROM listings ORDER BY id DESC").fetchall()
+        listings = con.execute("SELECT * FROM listings ORDER BY id ASC").fetchall()
         investments = con.execute(
             "SELECT i.*, u.name AS user_name, u.email AS user_email FROM investments i LEFT JOIN users u ON i.user_id = u.id ORDER BY i.id DESC"
         ).fetchall()
+        withdrawals = con.execute(
+            "SELECT w.*, u.name AS user_name, u.email AS user_email FROM withdrawals w LEFT JOIN users u ON w.user_id = u.id ORDER BY w.id DESC"
+        ).fetchall()
         total = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         active = con.execute("SELECT COUNT(*) FROM users WHERE status='active'").fetchone()[0]
-    return render_template("admin.html", users=users, listings=listings, investments=investments, total=total, active=active, content=get_content())
+    return render_template(
+        "admin.html",
+        users=users,
+        listings=listings,
+        investments=investments,
+        withdrawals=withdrawals,
+        total=total,
+        active=active,
+        content=get_content(),
+    )
+
+
+@app.route("/admin/withdrawal/<int:wd_id>/status", methods=["POST"])
+@admin_required
+def update_withdrawal_status(wd_id):
+    status = request.form.get("status")
+    if status not in {"pending", "approved", "rejected"}:
+        abort(400)
+    with db() as con:
+        con.execute("UPDATE withdrawals SET status=? WHERE id=?", (status, wd_id))
+    flash("Withdrawal request status updated.")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/investment/<int:inv_id>/status", methods=["POST"])
@@ -499,4 +601,14 @@ def update_user_status(user_id):
 
 
 @app.errorhandler(400)
-def bad_request(
+def bad_request(error):
+    return render_template("error.html", code=400, message=getattr(error, "description", "Bad request")), 400
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return render_template("error.html", code=404, message="Page not found"), 404
+
+
+if __name__ == "__main__":
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
