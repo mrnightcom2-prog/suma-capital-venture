@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <p class="eyebrow">Investment Plans</p>
+  <h1>Choose Your Plan</h1>
+  <p class="muted" style="margin-bottom: 1.5rem;">
+    Select a structured investment plan below to proceed to secure crypto checkout.
+  </p>
+
+  <div class="cards">
+    {% for item in listings %}
+    <article class="card">
+      {% if item.image %}
+      <img src="{{ url_for('static', filename='uploads/' + item.image) }}" alt="{{ item.title }}">
+      {% endif %}
+      <div class="card-body">
+        <h3>{{ item.title }}</h3>
+        <p>{{ item.description }}</p>
+        {% if item.price %}
+        <strong style="display: block; margin-bottom: 1rem; font-size: 1.1rem;">{{ item.price }}</strong>
+        {% endif %}
+        <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="width: 100%; text-align: center;">Select Plan</a>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty">No investment plans are currently published.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
