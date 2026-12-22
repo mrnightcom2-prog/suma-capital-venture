@@ -268,25 +268,38 @@ def home():
 
 
 @app.route("/plans")
-def plans():
-    with db() as con:
-        listings = con.execute(
-            "SELECT * FROM listings WHERE published=1 ORDER BY id ASC"
-        ).fetchall()
-    start_dt = datetime.now(timezone.utc)
-    enriched_plans = []
-    for item in listings:
-        days = extract_duration_days(f"{item['title']} {item['description']}")
-        roi_label = extract_plan_roi(f"{item['title']} {item['description']}")
-        maturity_dt = start_dt + timedelta(days=days)
-        enriched_plans.append({
-            "item": item,
-            "duration_days": days,
-            "roi_label": roi_label,
-            "start_date": start_dt.strftime("%Y-%m-%d"),
-            "maturity_date": maturity_dt.strftime("%Y-%m-%d"),
-        })
-    return render_template("plans.html", listings=listings, enriched_plans=enriched_plans)
+def plans_page():
+    cards = []
+    for p in PLANS:
+        price_range = p.get("range", "$100–$999")
+        cards.append(
+            f"""
+            <article style="background:linear-gradient(160deg,rgba(10,52,37,0.96),rgba(7,36,26,0.97));color:#f3faf6;border:1px solid rgba(245,198,66,0.45);border-radius:16px;padding:24px;box-shadow:0 14px 28px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:12px;">
+              <div>
+                <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,198,66,0.16);border:1px solid rgba(245,198,66,0.45);color:#fde68a;font-size:0.75rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;">SUMA ALLOCATION</span>
+              </div>
+              <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{p['title']}</h2>
+              <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{p['description']}</p>
+              <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {p['roi_label']}</div>
+              <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.1rem;">{price_range}</div>
+              <div style="margin-top:4px;">
+                <a href="{{{{ url_for('checkout', plan_slug='{p['slug']}') }}}}" style="color:#f5c642;font-weight:700;font-size:1rem;">Invest →</a>
+              </div>
+            </article>
+            """
+        )
+
+    template_src = (
+        '{% extends "base.html" %}'
+        '{% block title %}Plans | Suma Capital Venture{% endblock %}'
+        '{% block content %}'
+        '<p style="margin:0 0 20px;color:#fde68a;font-size:1.05rem;font-weight:600;">Browse our published investment plans and services below.</p>'
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">'
+        + "".join(cards)
+        + "</div>"
+        "{% endblock %}"
+    )
+    return render_template_string(template_src)
 
 
 @app.route("/terms")
