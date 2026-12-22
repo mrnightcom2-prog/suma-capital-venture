@@ -1,145 +1,274 @@
 {% extends "base.html" %}
+{% block title %}Dashboard | Suma Capital Venture{% endblock %}
+
+{% block extra_head %}
+<style>
+  .member-hero {
+    padding: 28px 26px;
+    border-radius: 20px;
+    background:
+      radial-gradient(circle at 88% 18%, rgba(245, 198, 66, 0.22), transparent 42%),
+      linear-gradient(135deg, rgba(6, 44, 31, 0.96), rgba(13, 74, 53, 0.95));
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.26);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .member-hero h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.5rem, 3vw, 2.05rem);
+    color: #ffffff;
+  }
+
+  .member-hero p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.96rem;
+  }
+
+  .hero-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 20px;
+    border-radius: 12px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--gold), #eab308);
+    color: #062118;
+    border: 1px solid var(--gold-soft);
+    transition: all 0.18s ease;
+  }
+
+  .hero-cta:hover {
+    background: linear-gradient(135deg, var(--gold-soft), var(--gold));
+    color: #041b13;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-tile {
+    padding: 20px;
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(10, 52, 37, 0.95), rgba(8, 38, 28, 0.95));
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+  }
+
+  .stat-tile.gold-accent {
+    background: linear-gradient(160deg, rgba(32, 58, 34, 0.96), rgba(14, 42, 28, 0.96));
+    border-color: var(--border-strong);
+  }
+
+  .stat-label {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--gold-soft);
+  }
+
+  .table-card {
+    border-radius: 18px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+  }
+
+  .table-head-bar {
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(90deg, rgba(11, 56, 40, 0.96), rgba(15, 61, 44, 0.96));
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .table-head-bar h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--gold-soft);
+  }
+
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 640px;
+  }
+
+  thead th {
+    text-align: left;
+    padding: 13px 18px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.65px;
+    color: var(--emerald-bright);
+    background: rgba(6, 36, 26, 0.95);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  tbody td {
+    padding: 14px 18px;
+    font-size: 0.94rem;
+    color: var(--text-main);
+    border-bottom: 1px solid rgba(212, 175, 55, 0.14);
+  }
+
+  tbody tr:nth-child(even) {
+    background: rgba(16, 185, 129, 0.06);
+  }
+
+  tbody tr:hover {
+    background: rgba(245, 198, 66, 0.08);
+  }
+
+  .status-pill {
+    display: inline-block;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .status-approved {
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #a7f3d0;
+  }
+
+  .status-pending {
+    background: rgba(245, 198, 66, 0.2);
+    border: 1px solid rgba(245, 198, 66, 0.55);
+    color: var(--gold-soft);
+  }
+
+  .status-rejected {
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    color: #fecaca;
+  }
+
+  .empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .empty-state p {
+    margin: 0 0 14px;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<section class="section dashboard">
-  <p class="eyebrow">Member area</p>
-  <h1 style="overflow-wrap: anywhere; word-break: break-word;">Welcome, {{ user.name }}</h1>
-  <p class="muted">Your account overview, investment requests, and settings.</p>
+<section class="member-hero">
+  <div>
+    <h1>Welcome, {{ user.name if user is defined and user else session.get('user_name', 'Investor') }}</h1>
+    <p>Track your active plans, pending deposits, and portfolio status in one place.</p>
+  </div>
+  <a href="{{ url_for('plans_page') }}" class="hero-cta">+ Start New Investment</a>
+</section>
 
-  <div class="actions" style="margin: 1rem 0 1.5rem 0;">
-    <a class="button" href="{{ url_for('plans') }}">Invest Now</a>
+<section class="stats-grid">
+  <div class="stat-tile gold-accent">
+    <div class="stat-label">Total Investments</div>
+    <div class="stat-value">{{ investments|length if investments is defined else 0 }}</div>
   </div>
 
-  <div class="stats">
-    <div>
-      <strong>{{ investments|length }}</strong>
-      <span>Your investments</span>
-    </div>
-    <div>
-      <strong>{{ referral_count }}</strong>
-      <span>Referred members</span>
-    </div>
-    <div>
-      <strong>{{ listing_count }}</strong>
-      <span>Published plans</span>
-    </div>
-    <div>
-      <strong>{{ user.status|title }}</strong>
-      <span>Account status</span>
+  <div class="stat-tile">
+    <div class="stat-label">Active / Approved</div>
+    <div class="stat-value">
+      {% if investments is defined %}
+        {{ investments|selectattr('status', 'equalto', 'approved')|list|length }}
+      {% else %}
+        0
+      {% endif %}
     </div>
   </div>
 
-  <div class="panel" style="margin: 1.5rem 0;">
-    <h2>Your referral link</h2>
-    <p class="muted" style="margin-bottom: 0.75rem;">
-      Share your referral code (<strong>{{ referral_code }}</strong>) or invite link to bring new members to Suma Capital Venture.
-    </p>
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-      <input
-        id="referralLinkInput"
-        type="text"
-        readonly
-        value="{{ referral_link }}"
-        style="flex: 1; min-width: 220px;"
-      >
-      <button type="button" class="button" onclick="copyReferralLink()">Copy link</button>
-      <span id="referralCopyStatus" class="muted" style="font-size: 0.85rem;"></span>
+  <div class="stat-tile">
+    <div class="stat-label">Pending Review</div>
+    <div class="stat-value">
+      {% if investments is defined %}
+        {{ investments|selectattr('status', 'equalto', 'pending')|list|length }}
+      {% else %}
+        0
+      {% endif %}
     </div>
-  </div>
-
-  <div class="panel" style="margin: 1.5rem 0; overflow-x: auto;">
-    <h2>Your investment history</h2>
-    {% if investments %}
-    <table style="width: 100%; border-collapse: collapse; text-align: left;">
-      <thead>
-        <tr>
-          <th style="padding: 0.5rem;">Plan</th>
-          <th style="padding: 0.5rem;">Amount</th>
-          <th style="padding: 0.5rem;">Crypto</th>
-          <th style="padding: 0.5rem;">Status</th>
-          <th style="padding: 0.5rem;">Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for inv in investments %}
-        <tr>
-          <td style="padding: 0.5rem;">{{ inv.plan_title }}</td>
-          <td style="padding: 0.5rem;">{{ inv.amount }}</td>
-          <td style="padding: 0.5rem;">{{ inv.crypto }}</td>
-          <td style="padding: 0.5rem;"><strong>{{ inv.status|title }}</strong></td>
-          <td style="padding: 0.5rem;">{{ inv.created_at[:10] }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="muted">You have not submitted any investment requests yet.</p>
-    {% endif %}
-  </div>
-
-  <div class="panel" style="margin: 1.5rem 0;">
-    <h2>Request a withdrawal</h2>
-    <form method="post" action="{{ url_for('request_withdrawal') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 1.25rem;">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Asset
-        <select name="asset">
-          <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
-          <option value="Ethereum (ETH)">Ethereum (ETH)</option>
-          <option value="Tether (USDT)">Tether (USDT)</option>
-        </select>
-      </label>
-      <label>Amount (USD)
-        <input name="amount" placeholder="$500" required>
-      </label>
-      <label>Destination Wallet Address
-        <input name="destination_address" placeholder="Your wallet address" required>
-      </label>
-      <button class="button" type="submit">Submit Request</button>
-    </form>
-
-    {% if withdrawals %}
-    <table style="width: 100%; border-collapse: collapse; text-align: left;">
-      <thead>
-        <tr>
-          <th style="padding: 0.5rem;">Asset</th>
-          <th style="padding: 0.5rem;">Amount</th>
-          <th style="padding: 0.5rem;">Destination</th>
-          <th style="padding: 0.5rem;">Status</th>
-          <th style="padding: 0.5rem;">Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for wd in withdrawals %}
-        <tr>
-          <td style="padding: 0.5rem;">{{ wd.asset }}</td>
-          <td style="padding: 0.5rem;">{{ wd.amount }}</td>
-          <td style="padding: 0.5rem; word-break: break-all;">{{ wd.destination_address }}</td>
-          <td style="padding: 0.5rem;"><strong>{{ wd.status|title }}</strong></td>
-          <td style="padding: 0.5rem;">{{ wd.created_at[:10] }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="muted">No withdrawal requests submitted yet.</p>
-    {% endif %}
   </div>
 </section>
 
-<script>
-  function copyReferralLink() {
-    const input = document.getElementById("referralLinkInput");
-    const status = document.getElementById("referralCopyStatus");
-    if (!input) return;
-    input.select();
-    input.setSelectionRange(0, 99999);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(input.value).then(() => {
-        if (status) status.textContent = "Copied!";
-      });
-    } else {
-      document.execCommand("copy");
-      if (status) status.textContent = "Copied!";
-    }
-  }
-</script>
+<section class="table-card">
+  <div class="table-head-bar">
+    <h2>Your Investment History</h2>
+    <a href="{{ url_for('plans_page') }}" class="nav-link">Browse Plans</a>
+  </div>
+
+  {% if investments is defined and investments %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Plan</th>
+            <th>Amount</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in investments %}
+            {% set st = (inv.status or 'pending')|lower %}
+            <tr>
+              <td><strong>{{ inv.plan_title or inv.plan or 'Investment Plan' }}</strong></td>
+              <td>{{ inv.amount }}</td>
+              <td>{{ inv.payment_method or inv.method or 'Crypto' }}</td>
+              <td>
+                {% if st == 'approved' %}
+                  <span class="status-pill status-approved">Approved</span>
+                {% elif st == 'rejected' %}
+                  <span class="status-pill status-rejected">Rejected</span>
+                {% else %}
+                  <span class="status-pill status-pending">{{ inv.status or 'Pending' }}</span>
+                {% endif %}
+              </td>
+              <td>{{ inv.created_at or '-' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>You have not submitted any investments yet.</p>
+      <a href="{{ url_for('plans_page') }}" class="hero-cta">Explore Investment Plans</a>
+    </div>
+  {% endif %}
+</section>
 {% endblock %}
