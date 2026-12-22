@@ -1,70 +1,247 @@
 {% extends "base.html" %}
+{% block title %}Checkout | Suma Capital Venture{% endblock %}
+
+{% block extra_head %}
+<style>
+  .checkout-hero {
+    padding: 28px 26px;
+    border-radius: 20px;
+    background:
+      radial-gradient(circle at 86% 20%, rgba(245, 198, 66, 0.22), transparent 40%),
+      linear-gradient(135deg, rgba(6, 44, 31, 0.96), rgba(13, 74, 53, 0.95));
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.26);
+    margin-bottom: 24px;
+  }
+
+  .checkout-hero h1 {
+    margin: 0 0 8px;
+    font-size: clamp(1.5rem, 3vw, 2.05rem);
+    color: #ffffff;
+  }
+
+  .checkout-hero p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.96rem;
+  }
+
+  .checkout-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .info-card {
+    padding: 22px;
+    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(10, 52, 37, 0.95), rgba(8, 38, 28, 0.95));
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
+  }
+
+  .info-card h2 {
+    margin: 0 0 14px;
+    font-size: 1.2rem;
+    color: var(--gold-soft);
+  }
+
+  .wallet-box {
+    padding: 16px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(245, 198, 66, 0.16), rgba(212, 175, 55, 0.08));
+    border: 1px solid var(--border-strong);
+    margin-bottom: 14px;
+  }
+
+  .wallet-name {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--gold-soft);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .wallet-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .wallet-address {
+    flex: 1;
+    min-width: 180px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(4, 22, 16, 0.88);
+    border: 1px solid rgba(245, 198, 66, 0.35);
+    color: #f8fafc;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    word-break: break-all;
+  }
+
+  .copy-btn {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: rgba(245, 198, 66, 0.2);
+    color: var(--gold-soft);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .copy-btn:hover {
+    background: var(--gold);
+    color: #062118;
+  }
+
+  .duration-box {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: #d1fae5;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border-soft);
+    background: rgba(4, 24, 17, 0.9);
+    color: #ffffff;
+    font-size: 0.95rem;
+  }
+
+  .field input:focus,
+  .field select:focus {
+    outline: none;
+    border-color: var(--emerald-bright);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  }
+
+  .invest-btn {
+    width: 100%;
+    padding: 13px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(110, 231, 183, 0.5);
+    background: linear-gradient(135deg, var(--emerald), #059669);
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .invest-btn:hover {
+    background: linear-gradient(135deg, var(--emerald-bright), var(--emerald));
+    color: #041b13;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<section class="section">
-  <form
-    class="panel"
-    method="post"
-    action="{{ url_for('checkout', item_id=item_id) if item_id else url_for('checkout') }}"
-    style="max-width: 520px; margin: 0 auto;"
-  >
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="plan_title" value="{{ p[0] }}">
-
-    <p class="eyebrow">Crypto Checkout</p>
-    <h1>{{ p[0] }}</h1>
-    <p class="muted">{{ p[1] }} &middot; {{ p[2] }}</p>
-
-    <label style="display: block; margin-top: 1.25rem;">
-      Amount (USD)
-      <input name="amount" value="{{ p[3] if p|length > 3 else '$0.00' }}" required>
-    </label>
-
-    <label style="display: block; margin-top: 1rem;">
-      Payment Option (Asset)
-      <select id="cryptoSelect" name="crypto" onchange="updateWallet()">
-        <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
-        <option value="Ethereum (ETH)">Ethereum (ETH)</option>
-        <option value="Tether (USDT)">Tether (USDT)</option>
-      </select>
-    </label>
-
-    <div class="panel" style="margin-top: 1rem; padding: 1rem; background: rgba(0,0,0,0.03);">
-      <span class="muted" style="font-size: 0.85rem; display: block; margin-bottom: 0.35rem;">
-        Send payment to this <strong id="walletLabel">Bitcoin (BTC)</strong> address:
-      </span>
-      <code id="walletAddress" style="display: block; word-break: break-all; font-size: 0.9rem; margin-bottom: 0.65rem;">{{ wallets['Bitcoin (BTC)'] }}</code>
-      <button type="button" class="button secondary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;" onclick="copyWallet()">
-        Copy address
-      </button>
-      <span id="copyStatus" class="muted" style="font-size: 0.8rem; margin-left: 0.5rem;"></span>
-    </div>
-
-    <label style="display: block; margin-top: 1rem;">
-      Transaction Hash / Payment Proof (optional)
-      <input name="tx_hash" placeholder="Paste your transaction ID after sending">
-    </label>
-
-    <button type="submit" class="button" style="width: 100%; margin-top: 1.25rem;">
-      INVEST
-    </button>
-  </form>
+<section class="checkout-hero">
+  <h1>Crypto Investment Checkout</h1>
+  <p>
+    Complete your deposit for
+    <strong>{{ plan.title if plan is defined and plan else 'Selected Plan' }}</strong>
+    and submit your transaction details below.
+  </p>
 </section>
 
+<div class="checkout-grid">
+  <section class="info-card">
+    <h2>Payment Wallets</h2>
+    {% if wallets is defined and wallets %}
+      {% for name, addr in wallets.items() %}
+        <div class="wallet-box">
+          <div class="wallet-name">{{ name }}</div>
+          <div class="wallet-row">
+            <div class="wallet-address" id="addr-{{ loop.index }}">{{ addr }}</div>
+            <button type="button" class="copy-btn" onclick="copyAddr('addr-{{ loop.index }}', this)">Copy</button>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="wallet-box">
+        <div class="wallet-name">Crypto Wallet</div>
+        <p style="margin:0;color:var(--text-muted);font-size:0.9rem;">
+          Contact live chat support if your deposit address is not displayed yet.
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="duration-box">
+      <strong>Duration &amp; Profit Info:</strong><br />
+      First 3 core plans pay <strong>10% Profit</strong>. Real Estate plans pay <strong>10% Monthly Profit</strong>.
+    </div>
+  </section>
+
+  <section class="info-card">
+    <h2>Submit Investment</h2>
+    <form method="post">
+      <div class="field">
+        <label for="amount">Investment Amount (USD)</label>
+        <input id="amount" name="amount" type="number" step="0.01" min="1" placeholder="Enter amount" required />
+      </div>
+
+      <div class="field">
+        <label for="payment_method">Payment Method</label>
+        <select id="payment_method" name="payment_method" required>
+          {% if wallets is defined and wallets %}
+            {% for name in wallets.keys() %}
+              <option value="{{ name }}">{{ name }}</option>
+            {% endfor %}
+          {% else %}
+            <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
+            <option value="Ethereum (ETH)">Ethereum (ETH)</option>
+            <option value="Tether (USDT)">Tether (USDT)</option>
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="tx_hash">Transaction Hash / Reference</label>
+        <input id="tx_hash" name="tx_hash" type="text" placeholder="Paste your TXID or payment reference" required />
+      </div>
+
+      <button type="submit" class="invest-btn">INVEST</button>
+    </form>
+  </section>
+</div>
+
 <script>
-  const WALLETS = {{ wallets | tojson }};
-  function updateWallet() {
-    const sel = document.getElementById('cryptoSelect').value;
-    document.getElementById('walletLabel').textContent = sel;
-    document.getElementById('walletAddress').textContent = WALLETS[sel] || '';
-    document.getElementById('copyStatus').textContent = '';
-  }
-  function copyWallet() {
-    const text = document.getElementById('walletAddress').textContent;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        document.getElementById('copyStatus').textContent = 'Copied!';
-      });
-    }
+  function copyAddr(id, btn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    navigator.clipboard.writeText(el.innerText.trim()).then(function () {
+      var old = btn.innerText;
+      btn.innerText = "Copied!";
+      setTimeout(function () {
+        btn.innerText = old;
+      }, 1600);
+    });
   }
 </script>
 {% endblock %}
