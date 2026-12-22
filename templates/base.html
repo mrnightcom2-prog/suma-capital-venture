@@ -190,7 +190,7 @@
 
       <nav class="nav-links">
         <a href="{{ url_for('home') }}" class="nav-link">Home</a>
-        <a href="{{ url_for('plans_page') }}" class="nav-link">Plans</a>
+        <a href="{{ url_for('plans') }}" class="nav-link">Plans</a>
         {% if session.get('user_id') %}
           <a href="{{ url_for('member_dashboard') }}" class="nav-link nav-cta">Dashboard</a>
           <a href="{{ url_for('logout') }}" class="nav-link">Logout</a>
