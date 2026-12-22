@@ -675,4 +675,4 @@ def not_found(error):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0")
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0"))
