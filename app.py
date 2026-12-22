@@ -78,6 +78,18 @@ app.config.update(
 )
 
 
+@app.context_processor
+def inject_helpers():
+    def csrf_token():
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_hex(16)
+            session["_csrf_token"] = token
+        return token
+
+    return {"csrf_token": csrf_token}
+
+
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -117,6 +129,17 @@ def init_db():
             )
             """
         )
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS subscribers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                entity TEXT NOT NULL,
+                email TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
 
 
 init_db()
@@ -145,6 +168,30 @@ def get_plan_by_slug(slug: str | None):
 @app.route("/")
 def home():
     return render_template("home.html", plans=PLANS)
+
+
+@app.route("/subscribe", methods=["POST"])
+def subscribe():
+    full_name = (request.form.get("full_name") or "").strip()
+    entity = (request.form.get("entity") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+
+    if not full_name or not email:
+        flash("Please enter your full name and email address to subscribe.")
+        return redirect(url_for("home") + "#community")
+
+    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    with get_db() as con:
+        con.execute(
+            """
+            INSERT INTO subscribers (full_name, entity, email, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (full_name, entity, email, now_str),
+        )
+
+    flash("Subscribed! You will receive Suma Capital Venture updates and announcements.")
+    return redirect(url_for("home") + "#community")
 
 
 @app.route("/plans")
@@ -367,4 +414,3 @@ def logout():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
-    
