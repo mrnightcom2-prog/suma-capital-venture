@@ -5,6 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title or 'Suma Capital Venture' }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    html,
+    body {
+      min-height: 100%;
+    }
+
+    body {
+      background-color: #e6f2ea;
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.22) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(245, 158, 11, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 20% 80%, rgba(20, 184, 166, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(22, 163, 74, 0.2) 0%, transparent 45%),
+        linear-gradient(160deg, #dff0e5 0%, #e7f3ec 45%, #d9ece0 100%);
+      background-attachment: fixed;
+    }
+
+    header.top {
+      background: linear-gradient(90deg, #0d2b1d 0%, #14432d 55%, #0f3524 100%);
+      border-bottom: 1px solid rgba(134, 239, 172, 0.25);
+    }
+
+    header.top a,
+    header.top .brand,
+    header.top .navbutton {
+      color: #ecfdf5;
+    }
+
+    header.top .brand span {
+      color: #86efac;
+    }
+
+    main .panel,
+    main .card {
+      background: linear-gradient(155deg, rgba(240, 253, 244, 0.94) 0%, rgba(220, 252, 231, 0.88) 100%);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 30px rgba(13, 43, 29, 0.1);
+      border: 1px solid rgba(22, 163, 74, 0.24);
+    }
+
+    footer {
+      background: linear-gradient(135deg, #0b2418 0%, #133a27 100%);
+      color: rgba(236, 253, 245, 0.88);
+      border-top: 2px solid rgba(74, 222, 128, 0.35);
+    }
+
+    footer a,
+    footer .brand span {
+      color: #86efac;
+    }
+  </style>
 </head>
 <body>
   <header class="top">
