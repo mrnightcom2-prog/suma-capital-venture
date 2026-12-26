@@ -1,24 +1,92 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="section dashboard">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-    <div>
-      <p class="eyebrow">Admin Panel</p>
-      <h1>Dashboard</h1>
+  <div class="dashboard-hero" style="margin-bottom: 1.5rem;">
+    <p class="eyebrow">Admin Panel</p>
+    <h1 style="margin-bottom: 0.35rem;">Suma Capital Venture Admin</h1>
+    <p style="margin-bottom: 1rem;">Manage website text, investment plans, member accounts, investments, and withdrawals.</p>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <a class="button secondary" href="{{ url_for('home') }}">View Live Site</a>
+      <form method="post" action="{{ url_for('admin_logout') }}" style="display: inline;">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="button secondary" type="submit">Log out</button>
+      </form>
     </div>
-    <form method="post" action="{{ url_for('admin_logout') }}">
+  </div>
+
+  <!-- Quick Stats -->
+  <div class="stats-colorful" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="panel" style="padding: 1.1rem 1.25rem;">
+      <strong style="display: block; font-size: 1.5rem;">{{ total }}</strong>
+      <span class="muted">Total Members</span>
+    </div>
+    <div class="panel" style="padding: 1.1rem 1.25rem;">
+      <strong style="display: block; font-size: 1.5rem;">{{ active }}</strong>
+      <span class="muted">Active Members</span>
+    </div>
+    <div class="panel" style="padding: 1.1rem 1.25rem;">
+      <strong style="display: block; font-size: 1.5rem;">{{ listings|length }}</strong>
+      <span class="muted">Plans / Services</span>
+    </div>
+    <div class="panel" style="padding: 1.1rem 1.25rem;">
+      <strong style="display: block; font-size: 1.5rem;">{{ investments|length }}</strong>
+      <span class="muted">Investment Requests</span>
+    </div>
+  </div>
+
+  <!-- Edit All Site Text -->
+  <div class="panel" style="margin-bottom: 1.5rem;">
+    <h2>Edit website text (About, Hero, Services &amp; Plans)</h2>
+    <p class="muted" style="margin-bottom: 1rem;">
+      Update your homepage hero, "Who we are" / About section, services section copy, and plans page labels.
+    </p>
+    <form method="post" action="{{ url_for('update_content') }}" style="display: grid; gap: 0.9rem;">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button class="button secondary" type="submit">Log out</button>
+      <label>
+        Hero Headline
+        <input name="headline" value="{{ content.headline if content else '' }}" required>
+      </label>
+      <label>
+        Hero Subheadline
+        <textarea name="subheadline" rows="2" required>{{ content.subheadline if content else '' }}</textarea>
+      </label>
+      <label>
+        Who We Are / About Us Text
+        <textarea name="about" rows="4" required>{{ content.about if content else '' }}</textarea>
+      </label>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+        <label>
+          Services Eyebrow
+          <input name="services_eyebrow" value="{{ content.services_eyebrow if content and content.services_eyebrow else 'Explore' }}">
+        </label>
+        <label>
+          Services Heading
+          <input name="services_heading" value="{{ content.services_heading if content and content.services_heading else 'Services & investment plans' }}">
+        </label>
+        <label>
+          Plan Card Badge
+          <input name="plan_badge" value="{{ content.plan_badge if content and content.plan_badge else 'SUMA ALLOCATION' }}">
+        </label>
+        <label>
+          Plan Card Button / Link Text
+          <input name="plan_cta" value="{{ content.plan_cta if content and content.plan_cta else 'Invest →' }}">
+        </label>
+      </div>
+      <label>
+        Services Section Subtext
+        <input name="services_subtext" value="{{ content.services_subtext if content and content.services_subtext else 'Browse our published investment plans and services below.' }}">
+      </label>
+      <label>
+        Plans Page Intro Text
+        <input name="plans_intro" value="{{ content.plans_intro if content and content.plans_intro else 'Browse our published investment plans and services below.' }}">
+      </label>
+      <div>
+        <button class="button" type="submit">Save All Site Text</button>
+      </div>
     </form>
   </div>
 
-  <div class="stats" style="margin: 1.5rem 0;">
-    <div><strong>{{ total }}</strong><span>Total members</span></div>
-    <div><strong>{{ active }}</strong><span>Active members</span></div>
-    <div><strong>{{ listings|length }}</strong><span>Listings</span></div>
-    <div><strong>{{ investments|length }}</strong><span>Investments</span></div>
-  </div>
-
+  <!-- Investment Requests -->
   <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
     <h2>Investment requests</h2>
     {% if investments %}
@@ -59,6 +127,7 @@
     {% endif %}
   </div>
 
+  <!-- Withdrawal Requests -->
   <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
     <h2>Withdrawal requests</h2>
     {% if withdrawals %}
@@ -97,30 +166,67 @@
     {% endif %}
   </div>
 
+  <!-- Add & Edit Plans / Services -->
   <div class="panel" style="margin-top: 1.5rem; overflow-x: auto;">
-    <h2>Manage listings</h2>
-    {% for item in listings %}
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid rgba(0,0,0,0.08); gap: 1rem;">
+    <h2>Add new plan or service</h2>
+    <form method="post" action="{{ url_for('add_listing') }}" enctype="multipart/form-data" style="display: grid; gap: 0.75rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid rgba(0,0,0,0.12);">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+        <label>
+          Plan / Service Title
+          <input name="title" placeholder="e.g. SC Starter" required>
+        </label>
+        <label>
+          Amount Range / Price
+          <input name="price" placeholder="e.g. $100–$999">
+        </label>
+        <label>
+          Optional Image
+          <input type="file" name="image" accept=".png,.jpg,.jpeg,.webp,.gif">
+        </label>
+      </div>
+      <label>
+        Description (include duration like "Duration: 7 days." if needed)
+        <textarea name="description" rows="2" placeholder="Describe the plan or service..." required></textarea>
+      </label>
+      <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.9rem;">
+        <input type="checkbox" name="published" value="1" checked>
+        Published immediately
+      </label>
       <div>
-        <strong>{{ item.title }}</strong> ({{ item.price or 'No price' }})
-        &mdash; <span class="muted">{{ 'Published' if item.published else 'Hidden' }}</span>
+        <button class="button" type="submit">Add Plan / Service</button>
       </div>
-      <div style="display: flex; gap: 0.4rem;">
-        <form method="post" action="{{ url_for('toggle_listing', item_id=item.id) }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="button secondary" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Toggle</button>
-        </form>
-        <form method="post" action="{{ url_for('delete_listing', item_id=item.id) }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="button secondary" type="submit" style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">Delete</button>
-        </form>
-      </div>
+    </form>
+
+    <h2>Manage &amp; edit plans / services</h2>
+    {% for item in listings %}
+    <div style="padding: 0.85rem 0; border-bottom: 1px solid rgba(0,0,0,0.08);">
+      <form method="post" action="{{ url_for('edit_listing', item_id=item.id) }}" style="display: grid; gap: 0.6rem;">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem;">
+          <input name="title" value="{{ item.title }}" required>
+          <input name="price" value="{{ item.price }}" placeholder="Price / Range">
+        </div>
+        <textarea name="description" rows="2" required>{{ item.description }}</textarea>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
+            <input type="checkbox" name="published" value="1" {% if item.published %}checked{% endif %}>
+            Published
+          </label>
+          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+            <button class="button" type="submit" style="padding: 0.3rem 0.75rem; font-size: 0.8rem;">Save Plan</button>
+            <button class="button secondary" type="submit" formaction="{{ url_for('toggle_listing', item_id=item.id) }}" style="padding: 0.3rem 0.75rem; font-size: 0.8rem;">Toggle</button>
+            <button class="button secondary" type="submit" formaction="{{ url_for('delete_listing', item_id=item.id) }}" style="padding: 0.3rem 0.75rem; font-size: 0.8rem;">Delete</button>
+          </div>
+        </div>
+      </form>
     </div>
     {% else %}
     <p class="muted">No listings yet.</p>
     {% endfor %}
   </div>
 
+  <!-- Members -->
   <div class="panel" style="margin-top: 1.5rem; overflow-x: auto;">
     <h2>Members</h2>
     {% for u in users %}
