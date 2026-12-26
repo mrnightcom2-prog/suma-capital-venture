@@ -253,9 +253,9 @@ def send_email_notification(to_email, subject, body):
     """Send a transactional email using SMTP environment variables."""
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
     try:
-        smtp_port = int(os.environ.get("SMTP_PORT", "465").strip())
+        smtp_port = int(os.environ.get("SMTP_PORT", "587").strip())
     except ValueError:
-        smtp_port = 465
+        smtp_port = 587
     smtp_user = os.environ.get("SMTP_USER", "").strip()
     smtp_pass = os.environ.get("SMTP_PASS", "").replace(" ", "").strip()
     sender = os.environ.get("SMTP_FROM", smtp_user).strip()
@@ -268,30 +268,40 @@ def send_email_notification(to_email, subject, body):
         app.logger.warning("Email skipped (SMTP_USER or SMTP_PASS missing): %s -> %s", subject, to_email)
         return False
 
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = f"Suma Capital Venture <{sender}>"
-        msg["To"] = to_email
-        msg.set_content(body)
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"Suma Capital Venture <{sender}>"
+    msg["To"] = to_email
+    msg.set_content(body)
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
-                server.login(smtp_user, smtp_pass)
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(smtp_user, smtp_pass)
-                server.send_message(msg)
+    candidate_ports = [smtp_port]
+    for fallback_port in (587, 465):
+        if fallback_port not in candidate_ports:
+            candidate_ports.append(fallback_port)
 
-        app.logger.info("Email sent successfully to %s (%s)", to_email, subject)
-        return True
-    except Exception as exc:
-        app.logger.error("Failed to send email to %s: %s", to_email, exc)
-        return False
+    last_error = None
+    for port in candidate_ports:
+        try:
+            if port == 465:
+                with smtplib.SMTP_SSL(smtp_host, port, timeout=15) as server:
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(smtp_host, port, timeout=15) as server:
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+
+            app.logger.info("Email sent successfully to %s via port %s (%s)", to_email, port, subject)
+            return True
+        except Exception as exc:
+            last_error = exc
+            app.logger.warning("SMTP attempt on port %s failed for %s: %s", port, to_email, exc)
+
+    app.logger.error("Failed to send email to %s: %s", to_email, last_error)
+    return False
 
 
 def extract_duration_days(text):
@@ -836,4 +846,4 @@ def not_found(error):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0")
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
