@@ -2,6 +2,8 @@ import os
 import sqlite3
 import secrets
 import hmac
+import smtplib
+from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 from pathlib import Path
@@ -247,6 +249,44 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def send_email_notification(to_email, subject, body):
+    """Send a transactional email using SMTP environment variables.
+
+    Silently skips sending if SMTP credentials are not yet configured on Render
+    so admin approvals never fail or crash.
+    """
+    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    sender = os.environ.get("SMTP_FROM", smtp_user).strip()
+
+    if not to_email or not smtp_user or not smtp_pass:
+        app.logger.info("Email skipped (SMTP not configured): %s -> %s", subject, to_email)
+        return False
+
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"Suma Capital Venture <{sender}>"
+        msg["To"] = to_email
+        msg.set_content(body)
+
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                server.starttls()
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+        return True
+    except Exception as exc:
+        app.logger.error("Failed to send email to %s: %s", to_email, exc)
+        return False
+
+
 def extract_duration_days(text):
     lower = (text or "").lower()
     if "7 days" in lower or "7-day" in lower or "foundation" in lower:
@@ -441,7 +481,10 @@ def member_dashboard():
         withdrawals = con.execute("SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
 
     investment_rows = []
+    approved_investment_count = 0
     for inv in raw_investments:
+        if (inv["status"] or "").lower() == "approved":
+            approved_investment_count += 1
         days = extract_duration_days(inv["plan_title"])
         try:
             created_dt = datetime.fromisoformat(inv["created_at"])
@@ -465,6 +508,7 @@ def member_dashboard():
         user=user,
         listing_count=count,
         investments=raw_investments,
+        approved_investment_count=approved_investment_count,
         investment_rows=investment_rows,
         withdrawals=withdrawals,
         referral_code=referral_code,
@@ -581,6 +625,26 @@ def update_withdrawal_status(wd_id):
         abort(400)
     with db() as con:
         con.execute("UPDATE withdrawals SET status=? WHERE id=?", (status, wd_id))
+        row = con.execute(
+            """SELECT w.asset, w.amount, w.destination_address, u.name, u.email
+               FROM withdrawals w
+               LEFT JOIN users u ON w.user_id = u.id
+               WHERE w.id=?""",
+            (wd_id,),
+        ).fetchone()
+    if status == "approved" and row and row["email"]:
+        member_name = row["name"] or "Member"
+        send_email_notification(
+            row["email"],
+            "Withdrawal Approved — Suma Capital Venture",
+            (
+                f"Hello {member_name},\n\n"
+                f"Your withdrawal request of {row['amount']} ({row['asset']}) "
+                f"to wallet {row['destination_address']} has been APPROVED.\n\n"
+                "You can view your updated status anytime in your member dashboard.\n\n"
+                "Best regards,\nSuma Capital Venture"
+            ),
+        )
     flash("Withdrawal request status updated.")
     return redirect(url_for("admin_dashboard"))
 
@@ -593,6 +657,26 @@ def update_investment_status(inv_id):
         abort(400)
     with db() as con:
         con.execute("UPDATE investments SET status=? WHERE id=?", (status, inv_id))
+        row = con.execute(
+            """SELECT i.plan_title, i.amount, i.crypto, u.name, u.email
+               FROM investments i
+               LEFT JOIN users u ON i.user_id = u.id
+               WHERE i.id=?""",
+            (inv_id,),
+        ).fetchone()
+    if status == "approved" and row and row["email"]:
+        member_name = row["name"] or "Member"
+        send_email_notification(
+            row["email"],
+            "Deposit Approved — Suma Capital Venture",
+            (
+                f"Hello {member_name},\n\n"
+                f"Your deposit/investment of {row['amount']} ({row['crypto']}) "
+                f"for the {row['plan_title']} plan has been APPROVED.\n\n"
+                "Your active investment is now visible in your member dashboard.\n\n"
+                "Best regards,\nSuma Capital Venture"
+            ),
+        )
     flash("Investment request status updated.")
     return redirect(url_for("admin_dashboard"))
 
