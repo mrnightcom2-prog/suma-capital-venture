@@ -460,7 +460,7 @@ def subscribe():
     with db() as con:
         con.execute(
             "INSERT INTO subscribers(full_name, entity, email, created_at) VALUES(?, ?, ?, ?)",
-            (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
+             (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
         )
     flash("Thank you for subscribing to Suma Capital Venture updates.")
     return redirect(url_for("home") + "#community")
@@ -545,6 +545,10 @@ def logout():
 def member_dashboard():
     with db() as con:
         user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
+        if not user:
+            session.clear()
+            flash("Your session expired or account was not found. Please log in again.")
+            return redirect(url_for("login"))
         referral_code = user["referral_code"]
         if not referral_code:
             referral_code = f"SCV-{secrets.token_hex(3).upper()}"
