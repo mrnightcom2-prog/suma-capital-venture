@@ -1,9 +1,12 @@
 import os
+import json
 import sqlite3
 import secrets
 import hmac
 import socket
 import smtplib
+import urllib.request
+import urllib.error
 from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from functools import wraps
@@ -214,55 +217,55 @@ def protect_posts():
         supplied = request.form.get("_csrf", "")
         expected = session.get("_csrf", "")
         if not expected or not hmac.compare_digest(supplied, expected):
-            abort(400, "Invalid or expired form token. Refresh and try again.")
+def _send_via_resend(to_email, subject, body):
+    """Send an email over HTTPS (port 443) using Resend's API when RESEND_API_KEY is configured."""
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    if not api_key:
+        return False
 
-
-def admin_required(fn):
-    @wraps(fn)
-    def wrapped(*args, **kwargs):
-        if not session.get("is_admin"):
-            return redirect(url_for("admin_login"))
-        return fn(*args, **kwargs)
-    return wrapped
-
-
-def member_required(fn):
-    @wraps(fn)
-    def wrapped(*args, **kwargs):
-        if not session.get("user_id"):
-            return redirect(url_for("login"))
-        with db() as con:
-            user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
-        if not user or user["status"] != "active":
-            session.pop("user_id", None)
-            flash("Your account is unavailable. Please contact the site administrator.")
-            return redirect(url_for("login"))
-        return fn(*args, **kwargs)
-    return wrapped
-
-
-def get_content():
-    with db() as con:
-        return con.execute("SELECT * FROM site_content WHERE id=1").fetchone()
-
-
-def allowed_file(filename):
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
-
-
-def _resolve_ipv4_host(host, port):
-    """Resolve an SMTP hostname to an IPv4 address to avoid IPv6 'Network is unreachable' errors."""
+    sender_email = os.environ.get("RESEND_FROM", "onboarding@resend.dev").strip()
+    payload = {
+        "from": f"Suma Capital Venture <{sender_email}>",
+        "to": [to_email],
+        "subject": subject,
+        "text": body,
+    }
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "SumaCapitalVenture/1.0",
+        },
+        method="POST",
+    )
     try:
-        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
-        if infos:
-            return infos[0][4][0]
-    except OSError as exc:
-        app.logger.warning("IPv4 lookup for %s:%s failed (%s); falling back to hostname", host, port, exc)
-    return host
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status_code = resp.getcode()
+            if 200 <= status_code < 300:
+                app.logger.info("Email sent via Resend to %s (%s)", to_email, subject)
+                return True
+            app.logger.warning("Resend returned unexpected status %s for %s", status_code, to_email)
+            return False
+    except urllib.error.HTTPError as exc:
+        err_detail = exc.read().decode("utf-8", errors="replace")
+        app.logger.error("Resend HTTP error %s for %s: %s", exc.code, to_email, err_detail)
+        return False
+    except Exception as exc:
+        app.logger.error("Resend request failed for %s: %s", to_email, exc)
+        return False
 
 
 def send_email_notification(to_email, subject, body):
-    """Send a transactional email using SMTP environment variables."""
+    """Send a transactional email via Resend API first, falling back to SMTP if needed."""
+    if not to_email:
+        app.logger.warning("Email skipped: missing recipient email for subject '%s'", subject)
+        return False
+
+    if _send_via_resend(to_email, subject, body):
+        return True
+
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
     try:
         smtp_port = int(os.environ.get("SMTP_PORT", "587").strip())
@@ -272,8 +275,8 @@ def send_email_notification(to_email, subject, body):
     smtp_pass = os.environ.get("SMTP_PASS", "").replace(" ", "").strip()
     sender = os.environ.get("SMTP_FROM", smtp_user).strip()
 
-    if not to_email:
-        app.logger.warning("Email skipped: missing recipient email for subject '%s'", subject)
+    if not smtp_user or not smtp_pass:
+        app.logger.warning("Email skipped (RESEND_API_KEY / SMTP credentials missing): %s -> %s", subject, to_email)
         return False
 
     if not smtp_user or not smtp_pass:
