@@ -51,6 +51,35 @@ app.config.update(
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def get_content():
+    with db() as con:
+        return con.execute("SELECT * FROM site_content WHERE id=1").fetchone()
+
+
+def member_required(view_func):
+    @wraps(view_func)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+        return view_func(*args, **kwargs)
+
+    return wrapped
+
+
+def admin_required(view_func):
+    @wraps(view_func)
+    def wrapped(*args, **kwargs):
+        if not session.get("is_admin"):
+            return redirect(url_for("admin_login"))
+        return view_func(*args, **kwargs)
+
+    return wrapped
+
+
 def db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -293,10 +322,6 @@ def send_email_notification(to_email, subject, body):
 
     if not smtp_user or not smtp_pass:
         app.logger.warning("Email skipped (RESEND_API_KEY / SMTP credentials missing): %s -> %s", subject, to_email)
-        return False
-
-    if not smtp_user or not smtp_pass:
-        app.logger.warning("Email skipped (SMTP_USER or SMTP_PASS missing): %s -> %s", subject, to_email)
         return False
 
     msg = EmailMessage()
