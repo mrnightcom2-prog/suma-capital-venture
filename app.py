@@ -235,6 +235,7 @@ def _send_via_resend(to_email, subject, body):
     """Send an email over HTTPS (port 443) using Resend's API when RESEND_API_KEY is configured."""
     api_key = os.environ.get("RESEND_API_KEY", "").strip()
     if not api_key:
+        app.logger.warning("Resend skipped for %s: RESEND_API_KEY is not set in environment.", to_email)
         return False
 
     sender_email = os.environ.get("RESEND_FROM", "onboarding@resend.dev").strip()
@@ -257,10 +258,11 @@ def _send_via_resend(to_email, subject, body):
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             status_code = resp.getcode()
+            resp_body = resp.read().decode("utf-8", errors="replace")
             if 200 <= status_code < 300:
-                app.logger.info("Email sent via Resend to %s (%s)", to_email, subject)
+                app.logger.info("Email sent via Resend to %s (%s) [response: %s]", to_email, subject, resp_body)
                 return True
-            app.logger.warning("Resend returned unexpected status %s for %s", status_code, to_email)
+            app.logger.warning("Resend returned status %s for %s: %s", status_code, to_email, resp_body)
             return False
     except urllib.error.HTTPError as exc:
         err_detail = exc.read().decode("utf-8", errors="replace")
