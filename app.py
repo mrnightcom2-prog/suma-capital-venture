@@ -286,7 +286,6 @@ def plans_page():
                 <a href="{{{{ url_for('checkout', plan_slug='{p['slug']}') }}}}" style="color:#f5c642;font-weight:700;font-size:1rem;">Invest →</a>
               </div>
             </article>
-            """
         )
 
     template_src = (
