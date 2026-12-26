@@ -461,7 +461,7 @@ def member_dashboard():
 
     investment_rows = []
     for inv in raw_investments:
-  days = extract_duration_days(inv["plan_title"])
+        days = extract_duration_days(inv["plan_title"])
         try:
             created_dt = datetime.fromisoformat(inv["created_at"])
             if created_dt.tzinfo is None:
