@@ -62,14 +62,14 @@
     </div>
 
     <div class="checkout-body">
-      <label style="display: block;">
+      <label style="display: block; font-weight: 700; color: #064e3b; font-size: 0.9rem;">
         Amount (USD)
-        <input name="amount" value="{{ p[3] if p|length > 3 else '$0.00' }}" required>
+        <input name="amount" value="{{ p[3] if p|length > 3 else '$0.00' }}" required style="width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.35); background: #ffffff; font-size: 1rem; font-weight: 700; color: #0b2418;">
       </label>
 
-      <label style="display: block; margin-top: 1rem;">
+      <label style="display: block; margin-top: 1rem; font-weight: 700; color: #064e3b; font-size: 0.9rem;">
         Payment Option (Asset)
-        <select id="cryptoSelect" name="crypto" onchange="updateWallet()">
+        <select id="cryptoSelect" name="crypto" onchange="updateWallet()" style="width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.35); background: #ffffff; font-size: 0.95rem; color: #0b2418;">
           <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
           <option value="Ethereum (ETH)">Ethereum (ETH)</option>
           <option value="Tether (USDT)">Tether (USDT)</option>
@@ -103,13 +103,13 @@
         <span id="copyStatus" style="color: #92400e; font-size: 0.8rem; font-weight: 600; margin-left: 0.5rem;"></span>
       </div>
 
-      <label style="display: block; margin-top: 1rem;">
+      <label style="display: block; margin-top: 1rem; font-weight: 700; color: #064e3b; font-size: 0.9rem;">
         Transaction Hash / Payment Proof (optional)
-        <input name="tx_hash" placeholder="Paste your transaction ID after sending">
+        <input name="tx_hash" placeholder="Paste your transaction ID after sending" style="width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.35); background: #ffffff; font-size: 0.95rem; color: #0b2418;">
       </label>
 
-      <button type="submit" class="button" style="width: 100%; margin-top: 1.25rem; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); font-weight: 700;">
-        INVEST
+      <button type="submit" class="button" style="width: 100%; margin-top: 1.35rem; padding: 0.95rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 900; font-size: 1rem; letter-spacing: 0.04em; border: none; cursor: pointer; box-shadow: 0 12px 24px rgba(20, 83, 45, 0.28);">
+        INVEST NOW →
       </button>
     </div>
   </form>
