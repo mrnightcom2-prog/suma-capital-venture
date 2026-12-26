@@ -316,16 +316,16 @@ def plans():
 
         cards.append(
             f"""
-            <article style="background:linear-gradient(160deg,rgba(10,52,37,0.96),rgba(7,36,26,0.97));color:#f3faf6;border:1px solid rgba(245,198,66,0.45);border-radius:16px;padding:24px;box-shadow:0 14px 28px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:12px;">
+            <article style="background:linear-gradient(160deg,rgba(10,52,37,0.96),rgba(7,36,26,0.97));color:#f3faf6;border:1px solid rgba(245,198,66,0.45);border-radius:16px;padding:24px;margin-bottom:8px;box-shadow:0 14px 28px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:14px;">
               <div>
                 <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,198,66,0.16);border:1px solid rgba(245,198,66,0.45);color:#fde68a;font-size:0.75rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;">{plan_badge}</span>
               </div>
               <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{title}</h2>
               <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{description}</p>
               <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {roi_label}</div>
-              <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.1rem;">{price_range}</div>
-              <div style="margin-top:4px;">
-                <a href="{invest_url}" style="color:#f5c642;font-weight:700;font-size:1rem;">{plan_cta}</a>
+              <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.15rem;text-align:center;">{price_range}</div>
+              <div style="margin-top:6px;">
+                <a href="{invest_url}" style="display:block;width:100%;text-align:center;padding:13px 18px;border-radius:10px;background:linear-gradient(135deg,#f5c642 0%,#d9a520 100%);color:#06281c;font-weight:900;font-size:1rem;letter-spacing:0.3px;text-decoration:none;box-shadow:0 8px 18px rgba(0,0,0,0.3);">{plan_cta}</a>
               </div>
             </article>
             """
@@ -340,8 +340,8 @@ def plans():
         '{% extends "base.html" %}'
         '{% block title %}Plans | Suma Capital Venture{% endblock %}'
         '{% block content %}'
-        f'<p style="margin:0 0 20px;color:#fde68a;font-size:1.05rem;font-weight:600;">{plans_intro}</p>'
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">'
+        f'<p style="margin:0 0 22px;color:#fde68a;font-size:1.05rem;font-weight:600;">{plans_intro}</p>'
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:26px;">'
         + cards_html
         + "</div>"
         "{% endblock %}"
@@ -646,24 +646,28 @@ def update_investment_status(inv_id):
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/listing", methods=["POST"])
+@app.route("/admin/investment/<int:inv_id>/edit", methods=["POST"])
 @admin_required
-def add_listing():
-    title = request.form.get("title", "").strip()
-    description = request.form.get("description", "").strip()
-    price = request.form.get("price", "").strip()
-    published = 1 if request.form.get("published") else 0
-    image_name = ""
-
-    file = request.files.get("image")
-    if file and file.filename and allowed_file(file.filename):
-        safe = secure_filename(file.filename)
-        image_name = f"{secrets.token_hex(6)}_{safe}"
-        file.save(UPLOAD_DIR / image_name)
-
-    if not title or not description:
-        flash("Plan title and description are required.")
+def edit_investment_amount(inv_id):
+    """Allow admin to update a member's investment amount and status."""
+    amount = request.form.get("amount", "").strip()
+    status = request.form.get("status", "").strip()
+    if not amount:
+        flash("Investment amount cannot be blank.")
         return redirect(url_for("admin_dashboard"))
+    with db() as con:
+        if status in {"pending", "approved", "rejected"}:
+            con.execute(
+                "UPDATE investments SET amount=?, status=? WHERE id=?",
+                (amount, status, inv_id),
+            )
+        else:
+            con.execute(
+                "UPDATE investments SET amount=? WHERE id=?",
+                (amount, inv_id),
+            )
+    flash("Member investment amount updated.")
+    return redirect(url_for("admin_dashboard"))
 
     with db() as con:
         con.execute(
