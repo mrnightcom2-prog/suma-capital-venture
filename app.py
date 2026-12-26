@@ -250,19 +250,22 @@ def allowed_file(filename):
 
 
 def send_email_notification(to_email, subject, body):
-    """Send a transactional email using SMTP environment variables.
-
-    Silently skips sending if SMTP credentials are not yet configured on Render
-    so admin approvals never fail or crash.
-    """
+    """Send a transactional email using SMTP environment variables."""
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    try:
+        smtp_port = int(os.environ.get("SMTP_PORT", "465").strip())
+    except ValueError:
+        smtp_port = 465
     smtp_user = os.environ.get("SMTP_USER", "").strip()
-    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").replace(" ", "").strip()
     sender = os.environ.get("SMTP_FROM", smtp_user).strip()
 
-    if not to_email or not smtp_user or not smtp_pass:
-        app.logger.info("Email skipped (SMTP not configured): %s -> %s", subject, to_email)
+    if not to_email:
+        app.logger.warning("Email skipped: missing recipient email for subject '%s'", subject)
+        return False
+
+    if not smtp_user or not smtp_pass:
+        app.logger.warning("Email skipped (SMTP_USER or SMTP_PASS missing): %s -> %s", subject, to_email)
         return False
 
     try:
@@ -278,9 +281,13 @@ def send_email_notification(to_email, subject, body):
                 server.send_message(msg)
         else:
             with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                server.ehlo()
                 server.starttls()
+                server.ehlo()
                 server.login(smtp_user, smtp_pass)
                 server.send_message(msg)
+
+        app.logger.info("Email sent successfully to %s (%s)", to_email, subject)
         return True
     except Exception as exc:
         app.logger.error("Failed to send email to %s: %s", to_email, exc)
@@ -829,4 +836,4 @@ def not_found(error):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0")
