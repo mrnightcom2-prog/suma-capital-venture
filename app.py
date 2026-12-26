@@ -217,6 +217,20 @@ def protect_posts():
         supplied = request.form.get("_csrf", "")
         expected = session.get("_csrf", "")
         if not expected or not hmac.compare_digest(supplied, expected):
+            abort(400, description="Invalid or missing CSRF token.")
+
+
+def _resolve_ipv4_host(host, port):
+    """Resolve hostname to an IPv4 address when available to avoid unreachable IPv6 routes."""
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        if infos:
+            return infos[0][4][0]
+    except Exception:
+        pass
+    return host
+
+
 def _send_via_resend(to_email, subject, body):
     """Send an email over HTTPS (port 443) using Resend's API when RESEND_API_KEY is configured."""
     api_key = os.environ.get("RESEND_API_KEY", "").strip()
