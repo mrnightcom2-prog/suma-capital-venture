@@ -267,26 +267,48 @@ def home():
     return render_template("home.html", content=get_content(), listings=listings)
 
 
-@app.route("/plans")
-def plans_page():
+from flask import render_template_string
+from markupsafe import escape
+
+
+@app.route("/plans", endpoint="plans")
+@app.route("/plans-list", endpoint="plans_page")
+def plans():
+    with db() as con:
+        listings = con.execute(
+            "SELECT * FROM listings WHERE published=1 ORDER BY id ASC"
+        ).fetchall()
+
     cards = []
-    for p in PLANS:
-        price_range = p.get("range", "$100–$999")
+    for item in listings:
+        item_text = f"{item['title']} {item['description']}"
+        roi_label = escape(extract_plan_roi(item_text))
+        title = escape(item["title"])
+        description = escape(item["description"])
+        price_range = escape(item["price"] or "$100–$999")
+        invest_url = url_for("checkout", item_id=item["id"])
+
         cards.append(
             f"""
             <article style="background:linear-gradient(160deg,rgba(10,52,37,0.96),rgba(7,36,26,0.97));color:#f3faf6;border:1px solid rgba(245,198,66,0.45);border-radius:16px;padding:24px;box-shadow:0 14px 28px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:12px;">
               <div>
                 <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,198,66,0.16);border:1px solid rgba(245,198,66,0.45);color:#fde68a;font-size:0.75rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;">SUMA ALLOCATION</span>
               </div>
-              <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{p['title']}</h2>
-              <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{p['description']}</p>
-              <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {p['roi_label']}</div>
+              <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{title}</h2>
+              <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{description}</p>
+              <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {roi_label}</div>
               <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.1rem;">{price_range}</div>
               <div style="margin-top:4px;">
-                <a href="{{{{ url_for('checkout', plan_slug='{p['slug']}') }}}}" style="color:#f5c642;font-weight:700;font-size:1rem;">Invest →</a>
+                <a href="{invest_url}" style="color:#f5c642;font-weight:700;font-size:1rem;">Invest →</a>
               </div>
             </article>
+            """
         )
+
+    if not cards:
+        cards_html = '<div style="padding:24px;border-radius:14px;background:rgba(10,52,37,0.8);border:1px solid rgba(245,198,66,0.3);color:#b7d8c8;">No investment plans are currently published.</div>'
+    else:
+        cards_html = "".join(cards)
 
     template_src = (
         '{% extends "base.html" %}'
@@ -294,12 +316,11 @@ def plans_page():
         '{% block content %}'
         '<p style="margin:0 0 20px;color:#fde68a;font-size:1.05rem;font-weight:600;">Browse our published investment plans and services below.</p>'
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">'
-        + "".join(cards)
+        + cards_html
         + "</div>"
         "{% endblock %}"
     )
     return render_template_string(template_src)
-
 
 @app.route("/terms")
 def terms():
