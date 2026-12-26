@@ -9,6 +9,7 @@ from pathlib import Path
 from flask import (
     Flask,
     render_template,
+    render_template_string,
     request,
     redirect,
     url_for,
@@ -16,6 +17,7 @@ from flask import (
     flash,
     abort,
 )
+from markupsafe import escape
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
@@ -116,19 +118,43 @@ def init_db():
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     headline TEXT NOT NULL,
                     subheadline TEXT NOT NULL,
-                    about TEXT NOT NULL
+                    about TEXT NOT NULL,
+                    services_eyebrow TEXT NOT NULL DEFAULT 'Explore',
+                    services_heading TEXT NOT NULL DEFAULT 'Services & investment plans',
+                    services_subtext TEXT NOT NULL DEFAULT 'Browse our published investment plans and services below.',
+                    plans_intro TEXT NOT NULL DEFAULT 'Browse our published investment plans and services below.',
+                    plan_badge TEXT NOT NULL DEFAULT 'SUMA ALLOCATION',
+                    plan_cta TEXT NOT NULL DEFAULT 'Invest →'
                 )"""
             )
             con.execute(
                 """INSERT OR IGNORE INTO site_content
-                (id, headline, subheadline, about)
+                (id, headline, subheadline, about, services_eyebrow, services_heading, services_subtext, plans_intro, plan_badge, plan_cta)
                 VALUES (
                     1,
                     'An investment manager with purpose.',
                     'A clear, professional home for digital asset, sustainability, and crypto investments.',
-                    'We are an independent manager in responsible investment, a leader in sustainability committed to environmental impact. We draw on deep experience to deploy the best sustainability and digital asset practices.'
+                    'We are an independent manager in responsible investment, a leader in sustainability committed to environmental impact. We draw on deep experience to deploy the best sustainability and digital asset practices.',
+                    'Explore',
+                    'Services & investment plans',
+                    'Browse our published investment plans and services below.',
+                    'Browse our published investment plans and services below.',
+                    'SUMA ALLOCATION',
+                    'Invest →'
                 )"""
             )
+            sc_cols = {r["name"] for r in con.execute("PRAGMA table_info(site_content)")}
+            extra_sc_cols = {
+                "services_eyebrow": "TEXT NOT NULL DEFAULT 'Explore'",
+                "services_heading": "TEXT NOT NULL DEFAULT 'Services & investment plans'",
+                "services_subtext": "TEXT NOT NULL DEFAULT 'Browse our published investment plans and services below.'",
+                "plans_intro": "TEXT NOT NULL DEFAULT 'Browse our published investment plans and services below.'",
+                "plan_badge": "TEXT NOT NULL DEFAULT 'SUMA ALLOCATION'",
+                "plan_cta": "TEXT NOT NULL DEFAULT 'Invest →'",
+            }
+            for col_name, col_def in extra_sc_cols.items():
+                if col_name not in sc_cols:
+                    con.execute(f"ALTER TABLE site_content ADD COLUMN {col_name} {col_def}")
             cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
             if "status" not in cols:
                 con.execute(
@@ -267,10 +293,6 @@ def home():
     return render_template("home.html", content=get_content(), listings=listings)
 
 
-from flask import render_template_string
-from markupsafe import escape
-
-
 @app.route("/plans", endpoint="plans")
 @app.route("/plans-list", endpoint="plans_page")
 def plans():
@@ -278,6 +300,10 @@ def plans():
         listings = con.execute(
             "SELECT * FROM listings WHERE published=1 ORDER BY id ASC"
         ).fetchall()
+    site_cfg = get_content()
+    plans_intro = escape(site_cfg["plans_intro"] if site_cfg and site_cfg["plans_intro"] else "Browse our published investment plans and services below.")
+    plan_badge = escape(site_cfg["plan_badge"] if site_cfg and site_cfg["plan_badge"] else "SUMA ALLOCATION")
+    plan_cta = escape(site_cfg["plan_cta"] if site_cfg and site_cfg["plan_cta"] else "Invest →")
 
     cards = []
     for item in listings:
@@ -292,14 +318,14 @@ def plans():
             f"""
             <article style="background:linear-gradient(160deg,rgba(10,52,37,0.96),rgba(7,36,26,0.97));color:#f3faf6;border:1px solid rgba(245,198,66,0.45);border-radius:16px;padding:24px;box-shadow:0 14px 28px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:12px;">
               <div>
-                <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,198,66,0.16);border:1px solid rgba(245,198,66,0.45);color:#fde68a;font-size:0.75rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;">SUMA ALLOCATION</span>
+                <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,198,66,0.16);border:1px solid rgba(245,198,66,0.45);color:#fde68a;font-size:0.75rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;">{plan_badge}</span>
               </div>
               <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{title}</h2>
               <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{description}</p>
               <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {roi_label}</div>
               <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.1rem;">{price_range}</div>
               <div style="margin-top:4px;">
-                <a href="{invest_url}" style="color:#f5c642;font-weight:700;font-size:1rem;">Invest →</a>
+                <a href="{invest_url}" style="color:#f5c642;font-weight:700;font-size:1rem;">{plan_cta}</a>
               </div>
             </article>
             """
@@ -314,13 +340,31 @@ def plans():
         '{% extends "base.html" %}'
         '{% block title %}Plans | Suma Capital Venture{% endblock %}'
         '{% block content %}'
-        '<p style="margin:0 0 20px;color:#fde68a;font-size:1.05rem;font-weight:600;">Browse our published investment plans and services below.</p>'
+        f'<p style="margin:0 0 20px;color:#fde68a;font-size:1.05rem;font-weight:600;">{plans_intro}</p>'
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">'
         + cards_html
         + "</div>"
         "{% endblock %}"
     )
     return render_template_string(template_src)
+
+
+@app.route("/subscribe", methods=["POST"])
+def subscribe():
+    full_name = request.form.get("full_name", "").strip()
+    entity = request.form.get("entity", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    if not full_name or not entity or not email:
+        flash("Please complete your name, entity/role, and email address.")
+        return redirect(url_for("home") + "#community")
+    with db() as con:
+        con.execute(
+            "INSERT INTO subscribers(full_name, entity, email, created_at) VALUES(?, ?, ?, ?)",
+            (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
+        )
+    flash("Thank you for subscribing to Suma Capital Venture updates.")
+    return redirect(url_for("home") + "#community")
+
 
 @app.route("/terms")
 def terms():
@@ -335,23 +379,6 @@ def privacy():
 @app.route("/risk-disclosure")
 def risk_disclosure():
     return render_template("risk_disclosure.html")
-
-
-@app.route("/subscribe", methods=["POST"])
-def subscribe():
-    full_name = request.form.get("full_name", "").strip()
-    entity = request.form.get("entity", "").strip()
-    email = request.form.get("email", "").strip().lower()
-    if not full_name or not entity or not email:
-        flash("Please fill in your full name, entity, and email to subscribe.")
-    else:
-        with db() as con:
-            con.execute(
-                "INSERT INTO subscribers(full_name, entity, email, created_at) VALUES(?, ?, ?, ?)",
-                (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
-            )
-        flash("Thank you for joining our community! You are now subscribed.")
-    return redirect(url_for("home") + "#community")
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -434,7 +461,7 @@ def member_dashboard():
 
     investment_rows = []
     for inv in raw_investments:
-        days = extract_duration_days(inv["plan_title"])
+  days = extract_duration_days(inv["plan_title"])
         try:
             created_dt = datetime.fromisoformat(inv["created_at"])
             if created_dt.tzinfo is None:
@@ -532,7 +559,7 @@ def checkout(item_id=None):
         tx_hash = request.form.get("tx_hash", "").strip()
         user_id = session.get("user_id")
         with db() as con:
-          con.execute(
+            con.execute(
                 "INSERT INTO investments(user_id, plan_title, amount, crypto, tx_hash, status, created_at) VALUES(?, ?, ?, ?, ?, 'pending', ?)",
                 (user_id, plan_title, amount, crypto, tx_hash, datetime.now(timezone.utc).isoformat()),
             )
@@ -627,22 +654,42 @@ def add_listing():
     price = request.form.get("price", "").strip()
     published = 1 if request.form.get("published") else 0
     image_name = ""
-    upload = request.files.get("image")
-    if upload and upload.filename:
-        if not allowed_file(upload.filename):
-            flash("Image must be PNG, JPG, JPEG, WEBP or GIF.")
-            return redirect(url_for("admin_dashboard"))
-        image_name = secrets.token_hex(8) + "_" + secure_filename(upload.filename)
-        upload.save(UPLOAD_DIR / image_name)
-    if title and description:
-        with db() as con:
-            con.execute(
-                "INSERT INTO listings(title,description,price,image,published,created_at) VALUES(?,?,?,?,?,?)",
-                (title, description, price, image_name, published, datetime.now(timezone.utc).isoformat()),
-            )
-        flash("Listing added.")
-    else:
-        flash("Title and description are required.")
+
+    file = request.files.get("image")
+    if file and file.filename and allowed_file(file.filename):
+        safe = secure_filename(file.filename)
+        image_name = f"{secrets.token_hex(6)}_{safe}"
+        file.save(UPLOAD_DIR / image_name)
+
+    if not title or not description:
+        flash("Plan title and description are required.")
+        return redirect(url_for("admin_dashboard"))
+
+    with db() as con:
+        con.execute(
+            "INSERT INTO listings(title, description, price, image, published, created_at) VALUES(?, ?, ?, ?, ?, ?)",
+            (title, description, price, image_name, published, datetime.now(timezone.utc).isoformat()),
+        )
+    flash("New plan / service added.")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/listing/<int:item_id>/edit", methods=["POST"])
+@admin_required
+def edit_listing(item_id):
+    title = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    price = request.form.get("price", "").strip()
+    published = 1 if request.form.get("published") else 0
+    if not title or not description:
+        flash("Plan title and description are required.")
+        return redirect(url_for("admin_dashboard"))
+    with db() as con:
+        con.execute(
+            "UPDATE listings SET title=?, description=?, price=?, published=? WHERE id=?",
+            (title, description, price, published, item_id),
+        )
+    flash("Plan / service updated.")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -676,12 +723,30 @@ def update_content():
     headline = request.form.get("headline", "").strip()
     subheadline = request.form.get("subheadline", "").strip()
     about = request.form.get("about", "").strip()
+    services_eyebrow = request.form.get("services_eyebrow", "Explore").strip() or "Explore"
+    services_heading = request.form.get("services_heading", "Services & investment plans").strip() or "Services & investment plans"
+    services_subtext = request.form.get("services_subtext", "Browse our published investment plans and services below.").strip() or "Browse our published investment plans and services below."
+    plans_intro = request.form.get("plans_intro", "Browse our published investment plans and services below.").strip() or "Browse our published investment plans and services below."
+    plan_badge = request.form.get("plan_badge", "SUMA ALLOCATION").strip() or "SUMA ALLOCATION"
+    plan_cta = request.form.get("plan_cta", "Invest →").strip() or "Invest →"
+
     if headline and subheadline and about:
         with db() as con:
-            con.execute("UPDATE site_content SET headline=?,subheadline=?,about=? WHERE id=1", (headline, subheadline, about))
-        flash("Homepage content updated.")
+            con.execute(
+                """UPDATE site_content
+                   SET headline=?, subheadline=?, about=?,
+                       services_eyebrow=?, services_heading=?, services_subtext=?,
+                       plans_intro=?, plan_badge=?, plan_cta=?
+                   WHERE id=1""",
+                (
+                    headline, subheadline, about,
+                    services_eyebrow, services_heading, services_subtext,
+                    plans_intro, plan_badge, plan_cta,
+                ),
+            )
+        flash("Website text and plan labels updated.")
     else:
-        flash("All homepage content fields are required.")
+        flash("Hero headline, subheadline, and About text are required.")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -708,4 +773,4 @@ def not_found(error):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0"))
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
