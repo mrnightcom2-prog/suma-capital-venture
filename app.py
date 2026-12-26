@@ -2,6 +2,7 @@ import os
 import sqlite3
 import secrets
 import hmac
+import socket
 import smtplib
 from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
@@ -249,6 +250,17 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def _resolve_ipv4_host(host, port):
+    """Resolve an SMTP hostname to an IPv4 address to avoid IPv6 'Network is unreachable' errors."""
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        if infos:
+            return infos[0][4][0]
+    except OSError as exc:
+        app.logger.warning("IPv4 lookup for %s:%s failed (%s); falling back to hostname", host, port, exc)
+    return host
+
+
 def send_email_notification(to_email, subject, body):
     """Send a transactional email using SMTP environment variables."""
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
@@ -281,16 +293,18 @@ def send_email_notification(to_email, subject, body):
 
     last_error = None
     for port in candidate_ports:
+        connect_host = _resolve_ipv4_host(smtp_host, port)
         try:
             if port == 465:
-                with smtplib.SMTP_SSL(smtp_host, port, timeout=15) as server:
+                with smtplib.SMTP_SSL(connect_host, port, timeout=15) as server:
+                    server.ehlo(smtp_host)
                     server.login(smtp_user, smtp_pass)
                     server.send_message(msg)
             else:
-                with smtplib.SMTP(smtp_host, port, timeout=15) as server:
-                    server.ehlo()
+                with smtplib.SMTP(connect_host, port, timeout=15) as server:
+                    server.ehlo(smtp_host)
                     server.starttls()
-                    server.ehlo()
+                    server.ehlo(smtp_host)
                     server.login(smtp_user, smtp_pass)
                     server.send_message(msg)
 
@@ -298,7 +312,7 @@ def send_email_notification(to_email, subject, body):
             return True
         except Exception as exc:
             last_error = exc
-            app.logger.warning("SMTP attempt on port %s failed for %s: %s", port, to_email, exc)
+            app.logger.warning("SMTP attempt on port %s (%s) failed for %s: %s", port, connect_host, to_email, exc)
 
     app.logger.error("Failed to send email to %s: %s", to_email, last_error)
     return False
