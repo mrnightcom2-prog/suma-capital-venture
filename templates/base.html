@@ -1,277 +1,144 @@
-{% extends "base.html" %}
-{% block content %}
-<style>
-  @keyframes forestDrift {
-    0% {
-      transform: scale(1.03) translate3d(-1.5%, -1%, 0);
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or 'Suma Capital Venture' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    html,
+    body {
+      min-height: 100%;
     }
-    50% {
-      transform: scale(1.11) translate3d(1.5%, 1.2%, 0);
+
+    body {
+      background-color: #e6f2ea;
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.22) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(245, 158, 11, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 20% 80%, rgba(20, 184, 166, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(22, 163, 74, 0.2) 0%, transparent 45%),
+        linear-gradient(160deg, #dff0e5 0%, #e7f3ec 45%, #d9ece0 100%);
+      background-attachment: fixed;
     }
-    100% {
-      transform: scale(1.03) translate3d(-1.5%, -1%, 0);
+
+    header.top {
+      background: linear-gradient(90deg, #0d2b1d 0%, #14432d 55%, #0f3524 100%);
+      border-bottom: 1px solid rgba(134, 239, 172, 0.25);
     }
-  }
 
-  .hero-motion-wrap {
-    position: relative;
-    overflow: hidden;
-    min-height: 78vh;
-    display: flex;
-    align-items: center;
-    border-radius: 16px;
-    margin-top: 0.75rem;
-    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
-  }
-
-  .hero-motion-bg {
-    position: absolute;
-    inset: -6%;
-    background-image: url("https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1600&q=80");
-    background-size: cover;
-    background-position: center;
-    animation: forestDrift 26s ease-in-out infinite;
-    will-change: transform;
-    z-index: 0;
-  }
-
-  .hero-motion-overlay {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    padding: 4rem 2rem;
-    background: linear-gradient(
-      180deg,
-      rgba(13, 31, 21, 0.52) 0%,
-      rgba(13, 31, 21, 0.68) 60%,
-      rgba(13, 31, 21, 0.82) 100%
-    );
-    color: #ffffff;
-  }
-
-  .hero-motion-overlay h1,
-  .hero-motion-overlay p,
-  .hero-motion-overlay .eyebrow {
-    color: #ffffff;
-  }
-
-  .plan-card-fancy {
-    background: linear-gradient(160deg, #ffffff 0%, #f1f8f3 62%, #e6f3ea 100%);
-    border: 1px solid rgba(22, 163, 74, 0.24);
-    border-radius: 14px;
-    box-shadow: 0 14px 32px rgba(20, 44, 30, 0.08);
-    transition: transform 0.22s ease, box-shadow 0.22s ease;
-  }
-
-  .plan-card-fancy:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 20px 40px rgba(20, 44, 30, 0.14);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-motion-bg {
-      animation: none;
-      transform: scale(1.04);
+    header.top a,
+    header.top .brand,
+    header.top .navbutton {
+      color: #ecfdf5;
     }
-  }
-</style>
 
-<section class="hero-motion-wrap">
-  <div class="hero-motion-bg" aria-hidden="true"></div>
-  <div class="hero-motion-overlay">
-    <div class="section" style="padding: 0; max-width: 860px;">
-      <p class="eyebrow" style="color: #86efac;">Suma Capital Venture</p>
-      <h1 style="font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.08; margin-bottom: 1rem;">
-        {{ content.headline }}
-      </h1>
-      <p style="font-size: 1.15rem; max-width: 620px; color: rgba(255, 255, 255, 0.92); line-height: 1.65;">
-        {{ content.subheadline }}
-      </p>
-      <div class="actions" style="margin-top: 1.75rem;">
-        <a class="button" href="{{ url_for('plans') }}">Explore Investment Plans</a>
-        <a class="button secondary" href="{{ url_for('register') }}" style="background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.35);">Create Account</a>
-      </div>
-    </div>
-  </div>
-</section>
+    header.top .brand span {
+      color: #86efac;
+    }
 
-<!-- Live Crypto Prices Ticker -->
-<section class="section" style="padding-top: 1.5rem; padding-bottom: 1rem;">
-  <div class="panel" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.35rem; background: linear-gradient(135deg, #091e14 0%, #103523 65%, #192418 100%); border: 1px solid rgba(239, 68, 68, 0.35); color: #f8fafc;">
-    <div style="display: flex; align-items: center; gap: 0.55rem;">
-      <span style="display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #ef4444; box-shadow: 0 0 8px #ef4444;"></span>
-      <span class="eyebrow" style="margin: 0; color: #f87171; letter-spacing: 0.08em;">LIVE FOREX &amp; CRYPTO DESK</span>
-    </div>
-    <div id="cryptoTicker" style="display: flex; flex-wrap: wrap; gap: 1.15rem; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.92rem;">
-      <span style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.35); padding: 0.3rem 0.65rem; border-radius: 8px; color: #fecaca;">BTC/USD: <strong id="btcPrice" style="color: #f87171;">Loading...</strong> <span id="btcDelta" style="color: #ef4444;">▼</span></span>
-      <span style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.35); padding: 0.3rem 0.65rem; border-radius: 8px; color: #fecaca;">ETH/USD: <strong id="ethPrice" style="color: #f87171;">Loading...</strong> <span id="ethDelta" style="color: #ef4444;">▼</span></span>
-      <span style="background: rgba(22, 163, 74, 0.15); border: 1px solid rgba(74, 222, 128, 0.35); padding: 0.3rem 0.65rem; border-radius: 8px; color: #dcfce7;">USDT/USD: <strong id="usdtPrice" style="color: #4ade80;">$1.00</strong> <span id="usdtDelta" style="color: #4ade80;">▲</span></span>
-      <span style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.35); padding: 0.3rem 0.65rem; border-radius: 8px; color: #fecaca;">EUR/USD: <strong id="eurUsdPrice" style="color: #f87171;">1.0842</strong> <span id="eurUsdDelta" style="color: #ef4444;">▼ -0.18%</span></span>
-    </div>
-  </div>
-</section>
+    header.top nav a.header-bold-btn {
+      font-weight: 800;
+      padding: 0.42rem 0.85rem;
+      border-radius: 8px;
+      text-decoration: none;
+      letter-spacing: 0.02em;
+    }
 
-<!-- Fancier Who We Are Section -->
-<section class="section about" style="background: linear-gradient(135deg, rgba(20, 44, 30, 0.94) 0%, rgba(30, 66, 45, 0.92) 55%, rgba(22, 101, 52, 0.88) 100%); color: #ffffff; padding: 2.5rem 2rem; border-radius: 14px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14); border: 1px solid rgba(134, 239, 172, 0.25);">
-  <p class="eyebrow" style="color: #86efac;">Who we are</p>
-  <h2 style="color: #ffffff;">Leading responsible investment manager</h2>
-  <p style="color: rgba(255, 255, 255, 0.9); line-height: 1.7;">{{ content.about }}</p>
-</section>
+    header.top nav a.header-invest-btn {
+      background: linear-gradient(135deg, #f5c642 0%, #d9a520 100%);
+      color: #06281c;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
 
-<!-- Fancier Services & Investment Plans Section -->
-<section class="section" id="services">
-  <p class="eyebrow">Explore</p>
-  <h2>Services &amp; investment plans</h2>
-  <p class="muted">Browse our published investment plans and services below.</p>
-  <div class="cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.75rem;">
-    {% for item in listings %}
-    <article class="card plan-card-fancy" style="margin-bottom: 0.5rem;">
-      {% if item.image %}
-      <img src="{{ url_for('static', filename='uploads/' + item.image) }}" alt="{{ item.title }}">
+    header.top nav a.nav-cta {
+      font-weight: 800;
+      background: #22c55e;
+      color: #052e16;
+      padding: 0.42rem 0.9rem;
+      border-radius: 8px;
+    }
+
+    main .panel,
+    main .card {
+      background: linear-gradient(155deg, rgba(240, 253, 244, 0.94) 0%, rgba(220, 252, 231, 0.88) 100%);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 30px rgba(13, 43, 29, 0.1);
+      border: 1px solid rgba(22, 163, 74, 0.24);
+    }
+
+    footer {
+      background: linear-gradient(135deg, #0b2418 0%, #133a27 100%);
+      color: rgba(236, 253, 245, 0.88);
+      border-top: 2px solid rgba(74, 222, 128, 0.35);
+    }
+
+    footer a,
+    footer .brand span {
+      color: #86efac;
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('home') }}">SUMA <span>CAPITAL VENTURE</span></a>
+    <nav>
+      <a href="{{ url_for('home') }}">Home</a>
+      <a href="{{ url_for('home') }}#services">Services</a>
+      <a class="header-bold-btn header-invest-btn" href="{{ url_for('plans') }}">Invest</a>
+      {% if session.get('user_id') %}
+        <a href="{{ url_for('member_dashboard') }}">My account</a>
+        <form class="inline" method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="navbutton" type="submit">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('login') }}">Log in</a>
+        <a class="nav-cta" href="{{ url_for('register') }}">Register</a>
       {% endif %}
-      <div class="card-body" style="padding: 1.75rem;">
-        {% if item.price %}
-        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.6rem; border-radius: 999px; margin-bottom: 0.65rem;">Suma Allocation</span>
-        {% endif %}
-        <h3 style="margin-bottom: 0.6rem; color: #11261a;">{{ item.title }}</h3>
-        <p style="color: #374151; line-height: 1.6;">{{ item.description }}</p>
-        {% if item.price %}
-        <strong style="display: block; margin: 1rem 0 0.65rem 0; font-size: 1.25rem; color: #14532d; background: rgba(255, 255, 255, 0.92); padding: 0.65rem 0.9rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.25); text-align: center;">{{ item.price }}</strong>
-        {% set t = (item.title ~ ' ' ~ item.description)|lower %}
-        <span style="display: inline-block; margin-bottom: 1.15rem; font-size: 0.8rem; font-weight: 700; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.65rem; border-radius: 999px;">
-          Est. Profit:
-          {% if 'foundation' in t %}10% (7 days)
-          {% elif 'growth' in t %}10% (14 days)
-          {% elif 'premium' in t %}10% (30 days)
-          {% elif 'real estate' in t or 'elite' in t or 'select' in t %}10% Monthly (1 year)
-          {% else %}10%
-          {% endif %}
-        </span>
-        <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="display: block; width: 100%; text-align: center; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 10px 22px rgba(20, 83, 45, 0.28);">Invest Now →</a>
-        {% endif %}
+    </nav>
+  </header>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+          <p>{{ message }}</p>
+        {% endfor %}
       </div>
-    </article>
-    {% else %}
-    <div class="empty">New investment plans will appear here when published.</div>
-    {% endfor %}
-  </div>
-</section>
+    {% endif %}
+  {% endwith %}
 
-<!-- Awards & Recognition -->
-<section class="section" style="border: 1px solid #4ade80; padding: 2rem; border-radius: 12px; margin: 2rem auto;">
-  <p class="eyebrow">Recognition</p>
-  <h2>Awards &amp; Industry Milestones</h2>
-  <p class="muted" style="margin-bottom: 1.25rem;">
-    Recognized for disciplined capital allocation, sustainability alignment, and client-focused digital asset strategies.
-  </p>
-  <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
-    <div class="panel" style="padding: 1.25rem;">
-      <p class="eyebrow" style="margin-bottom: 0.35rem;">2025</p>
-      <h3 style="margin-bottom: 0.35rem;">Responsible Digital Asset Manager</h3>
-      <p class="muted" style="font-size: 0.9rem;">Commended for integrating ESG principles with transparent portfolio reporting.</p>
-    </div>
-    <div class="panel" style="padding: 1.25rem;">
-      <p class="eyebrow" style="margin-bottom: 0.35rem;">2025</p>
-      <h3 style="margin-bottom: 0.35rem;">Emerging Real Estate &amp; Tokenized Tranches</h3>
-      <p class="muted" style="font-size: 0.9rem;">Recognized for structured multi-tier property and digital asset allocations.</p>
-    </div>
-    <div class="panel" style="padding: 1.25rem;">
-      <p class="eyebrow" style="margin-bottom: 0.35rem;">2026</p>
-      <h3 style="margin-bottom: 0.35rem;">Client Service &amp; Security Excellence</h3>
-      <p class="muted" style="font-size: 0.9rem;">Acknowledged for responsive member support and structured verification workflows.</p>
-    </div>
-  </div>
-</section>
+  <main>{% block content %}{% endblock %}</main>
 
-<!-- Office Location Map -->
-<section class="section">
-  <p class="eyebrow">Headquarters</p>
-  <h2>Av. Diagonal 640 5F, 08017 Barcelona</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Visit or reach out to our Barcelona office.</p>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <div id="sumaMap" style="height: 340px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(22, 101, 52, 0.2);"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      if (typeof L !== "undefined" && document.getElementById("sumaMap")) {
-        const coords = [41.3917, 2.1326];
-        const map = L.map("sumaMap").setView(coords, 15);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap contributors"
-        }).addTo(map);
-        L.marker(coords)
-          .addTo(map)
-          .bindPopup("<strong>Suma Capital Venture</strong><br>Av. Diagonal 640 5F, 08017 Barcelona")
-          .openPopup();
-      }
-    });
-  </script>
-</section>
-
-<!-- Community Updates -->
-<section class="section" id="community">
-  <div class="panel" style="max-width: 680px; margin: 0 auto; padding: 2rem; border-radius: 16px; border: 1px solid rgba(134, 239, 172, 0.28); background: linear-gradient(145deg, rgba(13, 43, 29, 0.96), rgba(7, 30, 20, 0.98)); color: #ffffff;">
-    <p class="eyebrow" style="color: #86efac;">Community</p>
-    <h2 style="color: #ffffff; margin-bottom: 0.5rem;">Stay updated with Suma Capital Venture</h2>
-    <p style="color: rgba(236, 253, 245, 0.82); margin-bottom: 1.5rem; line-height: 1.6;">
-      Subscribe for updates on new investment plans, market notes, and platform announcements.
+  <footer>
+    <div class="brand">SUMA <span>CAPITAL VENTURE</span></div>
+    <p>Thoughtful digital asset and crypto investment opportunities. Invest responsibly.</p>
+    <p style="margin: 0.75rem 0; font-size: 0.9rem;">
+      <a href="{{ url_for('plans') }}" style="margin-right: 1rem;">Plans</a>
+      <a href="{{ url_for('terms') }}" style="margin-right: 1rem;">Terms of Service</a>
+      <a href="{{ url_for('privacy') }}" style="margin-right: 1rem;">Privacy Policy</a>
+      <a href="{{ url_for('risk_disclosure') }}">Risk Disclosure</a>
     </p>
-    <form method="post" action="{{ url_for('subscribe') }}" style="display: grid; gap: 1rem;">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label style="display: grid; gap: 0.35rem; font-size: 0.88rem; font-weight: 600; color: #d1fae5;">Full name
-        <input name="full_name" placeholder="Your full name" required style="width: 100%; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(134, 239, 172, 0.35); background: rgba(255, 255, 255, 0.96); color: #0b2418; font-size: 0.95rem;">
-      </label>
-      <label style="display: grid; gap: 0.35rem; font-size: 0.88rem; font-weight: 600; color: #d1fae5;">Entity / Role
-        <input name="entity" placeholder="Individual or Organization" required style="width: 100%; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(134, 239, 172, 0.35); background: rgba(255, 255, 255, 0.96); color: #0b2418; font-size: 0.95rem;">
-      </label>
-      <label style="display: grid; gap: 0.35rem; font-size: 0.88rem; font-weight: 600; color: #d1fae5;">Email address
-        <input type="email" name="email" placeholder="you@example.com" required style="width: 100%; padding: 0.75rem 0.95rem; border-radius: 10px; border: 1px solid rgba(134, 239, 172, 0.35); background: rgba(255, 255, 255, 0.96); color: #0b2418; font-size: 0.95rem;">
-      </label>
-      <button class="button" type="submit" style="width: 100%; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #f5c642 0%, #d9a520 100%); color: #06281c; font-weight: 800; font-size: 1rem; border: none; cursor: pointer; margin-top: 0.25rem;">Subscribe</button>
-    </form>
-  </div>
-</section>
+    <small>© 2026 Suma Capital Venture. All rights reserved.</small>
+  </footer>
 
-<script>
-  async function loadCryptoPrices() {
-    try {
-      const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd");
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.bitcoin && data.bitcoin.usd) {
-        document.getElementById("btcPrice").textContent = "$" + Number(data.bitcoin.usd).toLocaleString();
+  <!--Start of Tawk.to Script-->
+  <script type="text/javascript">
+    var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+    (function () {
+      var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
+      s1.async = true;
+      s1.src = "https://embed.tawk.to/6b2901d5b5c8c943c1643dce/1kac2uata";
+      s1.charset = "UTF-8";
+      s1.setAttribute("crossorigin", "*");
+      if (s0 && s0.parentNode) {
+        s0.parentNode.insertBefore(s1, s0);
+      } else {
+        document.body.appendChild(s1);
       }
-      if (data.ethereum && data.ethereum.usd) {
-        document.getElementById("ethPrice").textContent = "$" + Number(data.ethereum.usd).toLocaleString();
-      }
-      if (data.tether && data.tether.usd) {
-        document.getElementById("usdtPrice").textContent = "$" + Number(data.tether.usd).toFixed(2);
-      }
-    } catch (_) {
-      // Keep fallback labels if offline or rate-limited
-    }
-  }
-
-  // Subtle live forex pip tick animation for a lively trading-desk feel
-  function pulseForexQuote() {
-    const eurEl = document.getElementById("eurUsdPrice");
-    const deltaEl = document.getElementById("eurUsdDelta");
-    if (!eurEl || !deltaEl) return;
-    const base = 1.0842;
-    const jitter = ((Math.random() - 0.5) * 0.0014);
-    const nextVal = (base + jitter).toFixed(4);
-    const pct = (((nextVal - base) / base) * 100).toFixed(2);
-    const isUp = Number(pct) >= 0;
-    eurEl.textContent = nextVal;
-    eurEl.style.color = isUp ? "#4ade80" : "#f87171";
-    deltaEl.textContent = (isUp ? "▲ +" : "▼ ") + pct + "%";
-    deltaEl.style.color = isUp ? "#4ade80" : "#ef4444";
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    loadCryptoPrices();
-    pulseForexQuote();
-    setInterval(pulseForexQuote, 4000);
-  });
-</script>
-{% endblock %}
+    })();
+  </script>
+  <!--End of Tawk.to Script-->
+</body>
+</html>
