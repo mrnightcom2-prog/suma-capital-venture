@@ -611,7 +611,9 @@ def home():
 @app.route("/plans-list", endpoint="plans_page")
 def plans():
     with db() as con:
-        listings = con.execute("SELECT * FROM listings WHERE published=1 ORDER BY id ASC").fetchall()
+        listings = con.execute(
+            "SELECT * FROM listings WHERE published=1 AND TRIM(COALESCE(price, '')) <> '' ORDER BY id ASC"
+        ).fetchall()
     site_cfg = get_content()
     plans_intro = escape(site_cfg["plans_intro"] if site_cfg and site_cfg["plans_intro"] else "Browse our published investment plans and services below.")
     plan_badge = escape(site_cfg["plan_badge"] if site_cfg and site_cfg["plan_badge"] else "SUMA ALLOCATION")
