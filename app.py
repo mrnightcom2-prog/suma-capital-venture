@@ -1634,7 +1634,7 @@ def edit_listing(item_id: int) -> Any:
             <img src="{{ url_for('listing_image', item_id=item.id) }}" alt="{{ item.title }}" style="max-width: 240px; max-height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
           </div>
           {% endif %}
-          <label>Replace Image (Optional — PNG, JPG, WEBP, GIF)
+          <label>Replace Image (Optional - PNG, JPG, WEBP, GIF)
             <input type="file" name="image" accept=".png,.jpg,.jpeg,.webp,.gif,image/*">
           </label>
           <label style="display: flex; align-items: center; gap: 0.5rem;">
