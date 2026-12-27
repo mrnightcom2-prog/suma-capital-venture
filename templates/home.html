@@ -130,12 +130,13 @@
       <img src="{{ url_for('static', filename='uploads/' + item.image) }}" alt="{{ item.title }}">
       {% endif %}
       <div class="card-body" style="padding: 1.75rem;">
+        {% if item.price %}
         <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.6rem; border-radius: 999px; margin-bottom: 0.65rem;">Suma Allocation</span>
+        {% endif %}
         <h3 style="margin-bottom: 0.6rem; color: #11261a;">{{ item.title }}</h3>
         <p style="color: #374151; line-height: 1.6;">{{ item.description }}</p>
         {% if item.price %}
         <strong style="display: block; margin: 1rem 0 0.65rem 0; font-size: 1.25rem; color: #14532d; background: rgba(255, 255, 255, 0.92); padding: 0.65rem 0.9rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.25); text-align: center;">{{ item.price }}</strong>
-        {% endif %}
         {% set t = (item.title ~ ' ' ~ item.description)|lower %}
         <span style="display: inline-block; margin-bottom: 1.15rem; font-size: 0.8rem; font-weight: 700; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.65rem; border-radius: 999px;">
           Est. Profit:
@@ -147,6 +148,7 @@
           {% endif %}
         </span>
         <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="display: block; width: 100%; text-align: center; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 10px 22px rgba(20, 83, 45, 0.28);">Invest Now →</a>
+        {% endif %}
       </div>
     </article>
     {% else %}
