@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import sqlite3
 import secrets
@@ -246,7 +247,14 @@ def protect_posts():
         supplied = request.form.get("_csrf", "")
         expected = session.get("_csrf", "")
         if not expected or not hmac.compare_digest(supplied, expected):
-            abort(400, description="Invalid or missing CSRF token.")
+            flash("Your session expired or the form was out of date. Please try again.")
+            if request.endpoint == "admin_login":
+                return redirect(url_for("admin_login"))
+            if request.endpoint in ("login", "register"):
+                return redirect(url_for(request.endpoint))
+            if request.referrer:
+                return redirect(request.referrer)
+            return redirect(url_for("login"))
 
 
 def _resolve_ipv4_host(host, port):
@@ -437,6 +445,37 @@ def extract_plan_roi(text):
     return "10% Profit"
 
 
+def parse_amount(raw_amount):
+    """Safely parse currency strings like '$1,500.50' or '500' into a float."""
+    if raw_amount is None:
+        return 0.0
+    text = str(raw_amount).replace(",", "").strip()
+    match = re.search(r"-?\d+(?:\.\d+)?", text)
+    if not match:
+        return 0.0
+    try:
+        return float(match.group(0))
+    except ValueError:
+        return 0.0
+
+
+def get_member_totals(con, user_id):
+    """Compute live totals from approved investments and approved withdrawals."""
+    approved_invs = con.execute(
+        "SELECT amount FROM investments WHERE user_id=? AND LOWER(status)='approved'",
+        (user_id,),
+    ).fetchall()
+    approved_wds = con.execute(
+        "SELECT amount FROM withdrawals WHERE user_id=? AND LOWER(status)='approved'",
+        (user_id,),
+    ).fetchall()
+
+    total_invested = round(sum(parse_amount(r["amount"]) for r in approved_invs), 2)
+    total_withdrawn = round(sum(parse_amount(r["amount"]) for r in approved_wds), 2)
+    total_balance = round(max(0.0, total_invested - total_withdrawn), 2)
+    return total_invested, total_withdrawn, total_balance
+
+
 @app.route("/")
 def home():
     with db() as con:
@@ -472,7 +511,7 @@ def plans():
               <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{title}</h2>
               <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{description}</p>
               <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {roi_label}</div>
-               <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.15rem;text-align:center;">{price_range}</div>
+              <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.15rem;text-align:center;">{price_range}</div>
               <div style="margin-top:6px;">
                 <a href="{invest_url}" style="display:block;width:100%;text-align:center;padding:13px 18px;border-radius:10px;background:linear-gradient(135deg,#f5c642 0%,#d9a520 100%);color:#06281c;font-weight:900;font-size:1rem;letter-spacing:0.3px;text-decoration:none;box-shadow:0 8px 18px rgba(0,0,0,0.3);">{plan_cta}</a>
               </div>
@@ -607,6 +646,7 @@ def member_dashboard():
         count = con.execute("SELECT COUNT(*) FROM listings WHERE published=1").fetchone()[0]
         raw_investments = con.execute("SELECT * FROM investments WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
         withdrawals = con.execute("SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
+        total_invested, total_withdrawn, total_balance = get_member_totals(con, session["user_id"])
 
     investment_rows = []
     approved_investment_count = 0
@@ -642,6 +682,9 @@ def member_dashboard():
         referral_code=referral_code,
         referral_link=referral_link,
         referral_count=referral_count,
+        total_invested=total_invested,
+        total_withdrawn=total_withdrawn,
+        total_balance=total_balance,
     )
 
 
@@ -654,7 +697,21 @@ def request_withdrawal():
     if not amount or not destination:
         flash("Please provide both the withdrawal amount and destination wallet address.")
         return redirect(url_for("member_dashboard"))
+
+    requested_val = parse_amount(amount)
+    if requested_val <= 0:
+        flash("Please enter a valid withdrawal amount greater than $0.00.")
+        return redirect(url_for("member_dashboard"))
+
     with db() as con:
+        _, _, total_balance = get_member_totals(con, session["user_id"])
+        if requested_val > total_balance:
+            flash(
+                f"Insufficient balance. You requested ${requested_val:,.2f}, "
+                f"but your available total balance is ${total_balance:,.2f}."
+            )
+            return redirect(url_for("member_dashboard"))
+
         con.execute(
             "INSERT INTO withdrawals(user_id, asset, amount, destination_address, status, created_at) VALUES(?, ?, ?, ?, 'pending', ?)",
             (session["user_id"], asset, amount, destination, datetime.now(timezone.utc).isoformat()),
