@@ -105,18 +105,30 @@
 
   <div class="stats-colorful">
     <div class="stat-tile">
+      <strong>${{ "{:,.2f}".format(total_balance or 0) }}</strong>
+      <span>Total balance</span>
+    </div>
+    <div class="stat-tile gold">
+      <strong>${{ "{:,.2f}".format(total_invested or 0) }}</strong>
+      <span>Total invested amount</span>
+    </div>
+    <div class="stat-tile">
+      <strong>${{ "{:,.2f}".format(total_withdrawn or 0) }}</strong>
+      <span>Total amount withdrawn</span>
+    </div>
+    <div class="stat-tile gold">
       <strong>{{ approved_investment_count }}</strong>
       <span>Your investments</span>
     </div>
-    <div class="stat-tile gold">
+    <div class="stat-tile">
       <strong>{{ referral_count }}</strong>
       <span>Referred members</span>
     </div>
-    <div class="stat-tile">
+    <div class="stat-tile gold">
       <strong>{{ listing_count }}</strong>
       <span>Published plans</span>
     </div>
-    <div class="stat-tile gold">
+    <div class="stat-tile">
       <strong>{{ user.status|title }}</strong>
       <span>Account status</span>
     </div>
