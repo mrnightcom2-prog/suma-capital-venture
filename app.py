@@ -302,11 +302,60 @@ def _send_via_resend(to_email, subject, body):
         return False
 
 
+def _send_via_brevo(to_email, subject, body):
+    """Send an email over HTTPS (port 443) using Brevo's API when BREVO_API_KEY is configured."""
+    api_key = os.environ.get("BREVO_API_KEY", "").strip()
+    if not api_key:
+        return False
+
+    sender_email = (
+        os.environ.get("BREVO_FROM", "").strip()
+        or os.environ.get("SMTP_USER", "").strip()
+        or "sumacapitalventure@gmail.com"
+    )
+    payload = {
+        "sender": {"name": "Suma Capital Venture", "email": sender_email},
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "textContent": body,
+    }
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "SumaCapitalVenture/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status_code = resp.getcode()
+            resp_body = resp.read().decode("utf-8", errors="replace")
+            if 200 <= status_code < 300:
+                app.logger.info("Email sent via Brevo to %s (%s) [response: %s]", to_email, subject, resp_body)
+                return True
+            app.logger.warning("Brevo returned status %s for %s: %s", status_code, to_email, resp_body)
+            return False
+    except urllib.error.HTTPError as exc:
+        err_detail = exc.read().decode("utf-8", errors="replace")
+        app.logger.error("Brevo HTTP error %s for %s: %s", exc.code, to_email, err_detail)
+        return False
+    except Exception as exc:
+        app.logger.error("Brevo request failed for %s: %s", to_email, exc)
+        return False
+
+
 def send_email_notification(to_email, subject, body):
-    """Send a transactional email via Resend API first, falling back to SMTP if needed."""
+    """Send a transactional email via Brevo or Resend API first, falling back to SMTP if needed."""
     if not to_email:
         app.logger.warning("Email skipped: missing recipient email for subject '%s'", subject)
         return False
+
+    if _send_via_brevo(to_email, subject, body):
+        return True
 
     if _send_via_resend(to_email, subject, body):
         return True
@@ -423,7 +472,7 @@ def plans():
               <h2 style="margin:0;color:#ffffff;font-size:1.35rem;font-weight:800;">{title}</h2>
               <p style="margin:0;color:#b7d8c8;font-size:0.98rem;line-height:1.55;">{description}</p>
               <div style="font-weight:800;color:#f5c642;font-size:0.95rem;">Est. Profit: {roi_label}</div>
-              <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.15rem;text-align:center;">{price_range}</div>
+               <div style="padding:14px 16px;border-radius:10px;border:1px solid rgba(245,198,66,0.38);background:rgba(4,24,17,0.88);color:#fde68a;font-weight:800;font-size:1.15rem;text-align:center;">{price_range}</div>
               <div style="margin-top:6px;">
                 <a href="{invest_url}" style="display:block;width:100%;text-align:center;padding:13px 18px;border-radius:10px;background:linear-gradient(135deg,#f5c642 0%,#d9a520 100%);color:#06281c;font-weight:900;font-size:1rem;letter-spacing:0.3px;text-decoration:none;box-shadow:0 8px 18px rgba(0,0,0,0.3);">{plan_cta}</a>
               </div>
@@ -460,7 +509,7 @@ def subscribe():
     with db() as con:
         con.execute(
             "INSERT INTO subscribers(full_name, entity, email, created_at) VALUES(?, ?, ?, ?)",
-             (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
+            (full_name, entity, email, datetime.now(timezone.utc).isoformat()),
         )
     flash("Thank you for subscribing to Suma Capital Venture updates.")
     return redirect(url_for("home") + "#community")
