@@ -26,6 +26,13 @@ from flask import (
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
+app = Flask(__name__)
+app.secret_key = (
+    os.environ.get("SECRET_KEY")
+    or os.environ.get("FLASK_SECRET_KEY")
+    or secrets.token_hex(32)
+)
+
 # ---------------------------------------------------------------------------
 # Paths, configuration, and environment helpers
 # ---------------------------------------------------------------------------
@@ -454,10 +461,12 @@ def get_content() -> Dict[str, str]:
     data = dict(DEFAULT_CONTENT)
     try:
         with db() as con:
-            rows = con.execute("SELECT key, value FROM site_content").fetchall()
-            for r in rows:
-                if r["key"] in data and r["value"] is not None:
-                    data[r["key"]] = r["value"]
+            cols = _get_table_columns(con, "site_content", is_postgres=_is_postgres())
+            if "key" in cols and "value" in cols:
+                rows = con.execute("SELECT key, value FROM site_content").fetchall()
+                for r in rows:
+                    if r["key"] in data and r["value"] is not None:
+                        data[r["key"]] = r["value"]
     except Exception as exc:
         app.logger.error("Failed to load site_content: %s", exc)
     return data
