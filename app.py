@@ -1017,7 +1017,6 @@ def member_dashboard() -> str:
 
 
 @app.route("/checkout/<int:item_id>", methods=["GET", "POST"])
-@login_required
 def checkout(item_id: int) -> Any:
     """Require an active logged-in member session for both viewing and submitting checkout."""
     user_id = session.get("user_id")
@@ -1354,39 +1353,43 @@ def admin_dashboard() -> str:
       </div>
 
       <!-- Existing Plans -->
-      <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
+      <div class="panel" style="margin-bottom: 1.5rem;">
         <h2>Published &amp; Draft Plans ({{ listings|length }})</h2>
-        <table style="width: 100%; border-collapse: collapse; text-align: left;">
-          <thead>
-            <tr>
-              <th style="padding: 0.5rem;">ID</th>
-              <th style="padding: 0.5rem;">Title</th>
-              <th style="padding: 0.5rem;">Price</th>
-              <th style="padding: 0.5rem;">Status</th>
-              <th style="padding: 0.5rem;">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in listings %}
-            <tr>
-              <td style="padding: 0.5rem;">{{ item.id }}</td>
-              <td style="padding: 0.5rem; font-weight: 600;">{{ item.title }}</td>
-              <td style="padding: 0.5rem;">{{ item.price or '—' }}</td>
-              <td style="padding: 0.5rem;">{{ 'Published' if item.published else 'Hidden' }}</td>
-              <td style="padding: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap;">
-                <form method="post" action="{{ url_for('toggle_listing', item_id=item.id) }}" class="inline">
-                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                  <button class="button secondary" type="submit" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;">Toggle</button>
-                </form>
-                <form method="post" action="{{ url_for('delete_listing', item_id=item.id) }}" class="inline">
-                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                  <button class="button secondary" type="submit" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; color: #991b1b;">Delete</button>
-                </form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        {% if listings %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.85rem;">
+          {% for item in listings %}
+          <div style="background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(22, 163, 74, 0.25); border-radius: 12px; padding: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; box-shadow: 0 6px 16px rgba(13, 43, 29, 0.06);">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem;">
+                <span style="font-size: 0.78rem; font-weight: 700; color: #4b5563;">#{{ item.id }}</span>
+                <span style="font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; background: {{ 'rgba(22, 163, 74, 0.14)' if item.published else 'rgba(107, 114, 128, 0.16)' }}; color: {{ '#166534' if item.published else '#374151' }};">
+                  {{ 'Published' if item.published else 'Draft' }}
+                </span>
+              </div>
+              {% if item.image_data or item.image %}
+              <img src="{{ url_for('listing_image', item_id=item.id) }}" alt="{{ item.title }}" style="width: 100%; height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 0.65rem; display: block;">
+              {% endif %}
+              <h3 style="margin: 0 0 0.35rem 0; font-size: 1.08rem; color: #064e3b;">{{ item.title }}</h3>
+              <p style="margin: 0 0 0.5rem 0; font-size: 0.88rem; color: #374151; line-height: 1.45;">{{ item.description }}</p>
+              <p style="margin: 0; font-weight: 700; color: #14532d; font-size: 0.95rem;">{{ item.price or 'Service / Informational' }}</p>
+            </div>
+            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; padding-top: 0.5rem; border-top: 1px solid rgba(15, 23, 42, 0.08);">
+              <a class="button secondary" href="{{ url_for('edit_listing', item_id=item.id) }}" style="padding: 0.4rem 0.75rem; font-size: 0.82rem; text-decoration: none;">Edit</a>
+              <form method="post" action="{{ url_for('toggle_listing', item_id=item.id) }}" class="inline">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="button secondary" type="submit" style="padding: 0.4rem 0.75rem; font-size: 0.82rem;">Toggle</button>
+              </form>
+              <form method="post" action="{{ url_for('delete_listing', item_id=item.id) }}" class="inline">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="button secondary" type="submit" style="padding: 0.4rem 0.75rem; font-size: 0.82rem; color: #991b1b;">Delete</button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">No plans or services yet.</p>
+        {% endif %}
       </div>
 
       <!-- Investment Requests -->
@@ -1540,112 +1543,113 @@ def admin_dashboard() -> str:
           </tbody>
         </table>
         {% else %}
-        <p class="muted">No subscribers yet.</p>
-        {% endif %}
+@app.route("/admin/listing/<int:item_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_listing(item_id: int) -> Any:
+    """Allow admins to edit an existing investment plan or service card."""
+    with db() as con:
+        item = con.execute("SELECT * FROM listings WHERE id=?", (item_id,)).fetchone()
+    if not item:
+        abort(404)
+
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        price = request.form.get("price", "").strip()
+        published = 1 if request.form.get("published") else 0
+
+        if not title or not description:
+            flash("Plan or service title and description are required.")
+            return redirect(url_for("edit_listing", item_id=item_id))
+
+        image_name = item["image"] or ""
+        image_b64 = item["image_data"] or ""
+        image_mime = item["image_mime"] or ""
+
+        uploaded = request.files.get("image")
+        if uploaded and uploaded.filename and allowed_file(uploaded.filename):
+            ext = uploaded.filename.rsplit(".", 1)[1].lower()
+            image_name = f"{secrets.token_hex(8)}.{ext}"
+            mime_map = {
+                "png": "image/png",
+                "jpg": "image/jpeg",
+                "jpeg": "image/jpeg",
+                "webp": "image/webp",
+                "gif": "image/gif",
+            }
+            image_mime = (
+                uploaded.mimetype
+                if (uploaded.mimetype or "").startswith("image/")
+                else mime_map.get(ext, "image/jpeg")
+            )
+            try:
+                file_bytes = uploaded.read()
+                if len(file_bytes) > MAX_IMAGE_BYTES:
+                    flash("Uploaded image is too large (max 4 MB).")
+                    return redirect(url_for("edit_listing", item_id=item_id))
+                if file_bytes:
+                    image_b64 = base64.b64encode(file_bytes).decode("ascii")
+                uploaded.seek(0)
+                uploaded.save(UPLOAD_DIR / image_name)
+            except OSError as exc:
+                app.logger.error("Failed to save updated image to disk: %s", exc)
+            except Exception as exc:
+                app.logger.error("Failed to process updated image: %s", exc)
+
+        with db() as con:
+            con.execute(
+                """
+                UPDATE listings
+                SET title=?, description=?, price=?, image=?, image_data=?, image_mime=?, published=?
+                WHERE id=?
+                """,
+                (title, description, price, image_name, image_b64, image_mime, published, item_id),
+            )
+        flash("Plan / service updated.")
+        return redirect(url_for("admin_dashboard"))
+
+    from flask import render_template_string
+
+    tpl = """
+    {% extends "base.html" %}
+    {% block content %}
+    <section class="section" style="max-width: 640px;">
+      <div class="panel">
+        <p class="eyebrow">Edit listing #{{ item.id }}</p>
+        <h1>Edit Plan or Service</h1>
+        <form method="post" enctype="multipart/form-data" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <label>Title
+            <input name="title" value="{{ item.title }}" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </label>
+          <label>Description
+            <textarea name="description" rows="3" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">{{ item.description }}</textarea>
+          </label>
+          <label>Allocation / Price Label (Leave blank for informational service cards)
+            <input name="price" value="{{ item.price or '' }}" placeholder="$1,000 - $9,999" style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </label>
+          {% if item.image_data or item.image %}
+          <div>
+            <p class="muted" style="margin: 0 0 0.4rem 0; font-size: 0.85rem;">Current Image:</p>
+            <img src="{{ url_for('listing_image', item_id=item.id) }}" alt="{{ item.title }}" style="max-width: 240px; max-height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </div>
+          {% endif %}
+          <label>Replace Image (Optional — PNG, JPG, WEBP, GIF)
+            <input type="file" name="image" accept=".png,.jpg,.jpeg,.webp,.gif,image/*">
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" name="published" {% if item.published %}checked{% endif %}> Published on site
+          </label>
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+            <button class="button" type="submit">Save Changes</button>
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}" style="text-decoration: none;">Back to Admin</a>
+          </div>
+        </form>
       </div>
     </section>
     {% endblock %}
     """
-    return render_template_string(
-        tpl,
-        title="Admin Dashboard — Suma Capital Venture",
-        content=get_content(),
-        listings=listings,
-        members=members,
-        investments=investments,
-        withdrawals=withdrawals,
-        subscribers=subscribers,
-    )
-
-
-@app.route("/admin/content", methods=["POST"])
-@admin_required
-def update_content() -> Response:
-    headline = request.form.get("headline", "").strip()
-    subheadline = request.form.get("subheadline", "").strip()
-    about = request.form.get("about", "").strip()
-
-    with db() as con:
-        for key, val in [("headline", headline), ("subheadline", subheadline), ("about", about)]:
-            if val:
-                existing = con.execute("SELECT key FROM site_content WHERE key=?", (key,)).fetchone()
-                if existing:
-                    con.execute("UPDATE site_content SET value=? WHERE key=?", (val, key))
-                else:
-                    con.execute("INSERT INTO site_content(key, value) VALUES(?, ?)", (key, val))
-
-    flash("Homepage content updated.")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/listing", methods=["POST"])
-@admin_required
-def add_listing() -> Response:
-    title = request.form.get("title", "").strip()
-    description = request.form.get("description", "").strip()
-    price = request.form.get("price", "").strip()
-    published = 1 if request.form.get("published") else 0
-
-    image_name = ""
-    image_b64 = ""
-    image_mime = ""
-
-    uploaded = request.files.get("image")
-    if uploaded and uploaded.filename and allowed_file(uploaded.filename):
-        ext = uploaded.filename.rsplit(".", 1)[1].lower()
-        image_name = f"{secrets.token_hex(8)}.{ext}"
-        mime_map = {
-            "png": "image/png",
-            "jpg": "image/jpeg",
-            "jpeg": "image/jpeg",
-            "webp": "image/webp",
-            "gif": "image/gif",
-        }
-        image_mime = (
-            uploaded.mimetype
-            if (uploaded.mimetype or "").startswith("image/")
-            else mime_map.get(ext, "image/jpeg")
-        )
-        try:
-            file_bytes = uploaded.read()
-            if len(file_bytes) > MAX_IMAGE_BYTES:
-                flash("Uploaded image is too large (max 4 MB).")
-                return redirect(url_for("admin_dashboard"))
-            if file_bytes:
-                image_b64 = base64.b64encode(file_bytes).decode("ascii")
-            uploaded.seek(0)
-            uploaded.save(UPLOAD_DIR / image_name)
-        except OSError as exc:
-            app.logger.error("Failed to save uploaded image to disk: %s", exc)
-        except Exception as exc:
-            app.logger.error("Failed to process uploaded image: %s", exc)
-            image_name = ""
-            image_b64 = ""
-            image_mime = ""
-
-    if not title or not description:
-        flash("Plan title and description are required.")
-        return redirect(url_for("admin_dashboard"))
-
-    with db() as con:
-        con.execute(
-            """
-            INSERT INTO listings(title, description, price, image, image_data, image_mime, published, created_at)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                title,
-                description,
-                price,
-                image_name,
-                image_b64,
-                image_mime,
-                published,
-                datetime.now(timezone.utc).isoformat(),
-            ),
-        )
-    flash("New plan / service added.")
-    return redirect(url_for("admin_dashboard"))
+    return render_template_string(tpl, title=f"Edit {item['title']} — Suma Capital Venture", item=item)
 
 
 @app.route("/admin/listing/<int:item_id>/toggle", methods=["POST"])
