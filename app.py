@@ -1514,35 +1514,117 @@ def admin_dashboard() -> str:
           </tbody>
         </table>
         {% else %}
-        <p class="muted">No registered members yet.</p>
+        <p class="muted">No newsletter subscribers yet.</p>
         {% endif %}
       </div>
+    </section>
+    {% endblock %}
+    """
+    return render_template_string(
+        tpl,
+        title="Admin Dashboard — Suma Capital Venture",
+        content=get_content(),
+        listings=listings,
+        members=members,
+        investments=investments,
+        withdrawals=withdrawals,
+        subscribers=subscribers,
+    )
 
-      <!-- Subscribers -->
-      <div class="panel" style="overflow-x: auto;">
-        <h2>Newsletter Subscribers ({{ subscribers|length }})</h2>
-        {% if subscribers %}
-        <table style="width: 100%; border-collapse: collapse; text-align: left;">
-          <thead>
-            <tr>
-              <th style="padding: 0.5rem;">Name</th>
-              <th style="padding: 0.5rem;">Entity</th>
-              <th style="padding: 0.5rem;">Email</th>
-              <th style="padding: 0.5rem;">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for s in subscribers %}
-            <tr>
-              <td style="padding: 0.5rem;">{{ s.full_name }}</td>
-              <td style="padding: 0.5rem;">{{ s.entity }}</td>
-              <td style="padding: 0.5rem;">{{ s.email }}</td>
-              <td style="padding: 0.5rem;">{{ s.created_at[:10] }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
+
+@app.route("/admin/content", methods=["POST"])
+@admin_required
+def update_content() -> Response:
+    headline = request.form.get("headline", "").strip()
+    subheadline = request.form.get("subheadline", "").strip()
+    about = request.form.get("about", "").strip()
+    if not headline or not subheadline or not about:
+        flash("All homepage content fields are required.")
+        return redirect(url_for("admin_dashboard"))
+
+    with db() as con:
+        cols = _get_table_columns(con, "site_content", is_postgres=_is_postgres())
+        if "key" in cols and "value" in cols:
+            for key, val in [
+                ("headline", headline),
+                ("subheadline", subheadline),
+                ("about", about),
+            ]:
+                existing = con.execute("SELECT key FROM site_content WHERE key=?", (key,)).fetchone()
+                if existing:
+                    con.execute("UPDATE site_content SET value=? WHERE key=?", (val, key))
+                else:
+                    con.execute("INSERT INTO site_content(key, value) VALUES(?, ?)", (key, val))
+    flash("Homepage content saved.")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/listing", methods=["POST"])
+@admin_required
+def add_listing() -> Response:
+    title = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    price = request.form.get("price", "").strip()
+    published = 1 if request.form.get("published") else 0
+
+    if not title or not description:
+        flash("Title and description are required.")
+        return redirect(url_for("admin_dashboard"))
+
+    image_name = ""
+    image_b64 = ""
+    image_mime = ""
+    uploaded = request.files.get("image")
+    if uploaded and uploaded.filename and allowed_file(uploaded.filename):
+        ext = uploaded.filename.rsplit(".", 1)[1].lower()
+        image_name = f"{secrets.token_hex(8)}.{ext}"
+        mime_map = {
+            "png": "image/png",
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+            "webp": "image/webp",
+            "gif": "image/gif",
+        }
+        image_mime = (
+            uploaded.mimetype
+            if (uploaded.mimetype or "").startswith("image/")
+            else mime_map.get(ext, "image/jpeg")
+        )
+        try:
+            file_bytes = uploaded.read()
+            if len(file_bytes) > MAX_IMAGE_BYTES:
+                flash("Uploaded image is too large (max 4 MB).")
+                return redirect(url_for("admin_dashboard"))
+            if file_bytes:
+                image_b64 = base64.b64encode(file_bytes).decode("ascii")
+            uploaded.seek(0)
+            uploaded.save(UPLOAD_DIR / image_name)
+        except OSError as exc:
+            app.logger.error("Failed to save uploaded image to disk: %s", exc)
+        except Exception as exc:
+            app.logger.error("Failed to process uploaded image: %s", exc)
+
+    with db() as con:
+        con.execute(
+            """
+            INSERT INTO listings(title, description, price, image, image_data, image_mime, published, created_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                title,
+                description,
+                price,
+                image_name,
+                image_b64,
+                image_mime,
+                published,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+    flash("Plan / service added.")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/admin/listing/<int:item_id>/edit", methods=["GET", "POST"])
 @admin_required
 def edit_listing(item_id: int) -> Any:
