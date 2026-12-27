@@ -856,6 +856,10 @@ def request_withdrawal():
 @app.route("/checkout", methods=["GET", "POST"])
 @app.route("/checkout/<int:item_id>", methods=["GET", "POST"])
 def checkout(item_id=None):
+    if not session.get("user_id"):
+        flash("Please log in or register for an account before investing.")
+        return redirect(url_for("login"))
+
     p = ("Investment Plan", "Crypto Investment", "Suma Capital Venture", "$0.00")
     duration_days = 30
     if item_id is not None:
