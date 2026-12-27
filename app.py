@@ -13,6 +13,12 @@ from datetime import datetime, timezone, timedelta
 from functools import wraps
 from pathlib import Path
 
+try:
+    import psycopg2
+    import psycopg2.extras
+except ImportError:
+    psycopg2 = None
+
 from flask import (
     Flask,
     render_template,
@@ -31,6 +37,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 BASE = Path(__file__).resolve().parent
 DATA_DIR = Path("/tmp") if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID") else BASE
 DB_PATH = DATA_DIR / "suma_capital.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_POSTGRES = bool(DATABASE_URL)
 UPLOAD_DIR = BASE / "static" / "uploads"
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
@@ -61,6 +69,98 @@ def get_content():
         return con.execute("SELECT * FROM site_content WHERE id=1").fetchone()
 
 
+class _DbCursorWrapper:
+    """Normalizes SQLite-style '?' placeholders and cursor methods for PostgreSQL."""
+
+    def __init__(self, cursor, is_postgres=False):
+        self._cursor = cursor
+        self._is_postgres = is_postgres
+
+    def _adapt_sql(self, sql):
+        if not self._is_postgres:
+            return sql
+        adapted = sql.replace("?", "%s")
+        adapted = re.sub(
+            r"\bINSERT\s+OR\s+IGNORE\s+INTO\b",
+            "INSERT INTO",
+            adapted,
+            flags=re.IGNORECASE,
+        )
+        if re.match(r"^\s*INSERT\s+INTO\b", adapted, flags=re.IGNORECASE) and not re.search(
+            r"\bON\s+CONFLICT\b", adapted, flags=re.IGNORECASE
+        ):
+            if re.search(r"\bINTO\s+site_content\b", adapted, flags=re.IGNORECASE):
+                adapted = adapted.rstrip().rstrip(";") + " ON CONFLICT (id) DO NOTHING"
+            elif re.search(r"\bINTO\s+users\b", adapted, flags=re.IGNORECASE):
+                adapted = adapted.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return adapted
+
+    def execute(self, sql, params=()):
+        self._cursor.execute(self._adapt_sql(sql), params)
+        return self
+
+    def executemany(self, sql, seq_of_params):
+        self._cursor.executemany(self._adapt_sql(sql), seq_of_params)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    def __iter__(self):
+        return iter(self._cursor)
+
+    def __getattr__(self, name):
+        return getattr(self._cursor, name)
+
+
+class _DbConnectionWrapper:
+    """Provides a consistent context-managed connection interface for SQLite and PostgreSQL."""
+
+    def __init__(self, raw_conn, is_postgres=False):
+        self._conn = raw_conn
+        self._is_postgres = is_postgres
+
+    def cursor(self):
+        if self._is_postgres:
+            cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+            return _DbCursorWrapper(cur, is_postgres=True)
+        return _DbCursorWrapper(self._conn.cursor(), is_postgres=False)
+
+    def execute(self, sql, params=()):
+        return self.cursor().execute(sql, params)
+
+    def executemany(self, sql, seq_of_params):
+        return self.cursor().executemany(sql, seq_of_params)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        finally:
+            self._conn.close()
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
 def member_required(view_func):
     @wraps(view_func)
     def wrapped(*args, **kwargs):
@@ -82,17 +182,40 @@ def admin_required(view_func):
 
 
 def db():
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if db_url:
+        if psycopg2 is None:
+            raise RuntimeError(
+                "DATABASE_URL is set, but psycopg2 is not installed. Add psycopg2-binary to requirements.txt."
+            )
+        pg_conn = psycopg2.connect(db_url)
+        return _DbConnectionWrapper(pg_conn, is_postgres=True)
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    return conn
+    return _DbConnectionWrapper(conn, is_postgres=False)
+
+
+def _get_table_columns(con, table_name, is_postgres=False):
+    if is_postgres:
+        rows = con.execute(
+            """SELECT column_name AS name
+               FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = ?""",
+            (table_name,),
+        ).fetchall()
+        return {r["name"] for r in rows}
+    return {r["name"] for r in con.execute(f"PRAGMA table_info({table_name})")}
 
 
 def init_db():
+    is_pg = bool(os.environ.get("DATABASE_URL", "").strip())
+    pk_sql = "SERIAL PRIMARY KEY" if is_pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
     try:
         with db() as con:
             con.execute(
-                """CREATE TABLE IF NOT EXISTS users (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                f"""CREATE TABLE IF NOT EXISTS users (
+                    id {pk_sql},
                     name TEXT NOT NULL,
                     email TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
@@ -104,8 +227,8 @@ def init_db():
                 )"""
             )
             con.execute(
-                """CREATE TABLE IF NOT EXISTS listings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                f"""CREATE TABLE IF NOT EXISTS listings (
+                    id {pk_sql},
                     title TEXT NOT NULL,
                     description TEXT NOT NULL,
                     price TEXT NOT NULL DEFAULT '',
@@ -115,8 +238,8 @@ def init_db():
                 )"""
             )
             con.execute(
-                """CREATE TABLE IF NOT EXISTS investments (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                f"""CREATE TABLE IF NOT EXISTS investments (
+                    id {pk_sql},
                     user_id INTEGER,
                     plan_title TEXT NOT NULL,
                     amount TEXT NOT NULL,
@@ -128,8 +251,8 @@ def init_db():
                 )"""
             )
             con.execute(
-                """CREATE TABLE IF NOT EXISTS withdrawals (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                f"""CREATE TABLE IF NOT EXISTS withdrawals (
+                    id {pk_sql},
                     user_id INTEGER NOT NULL,
                     asset TEXT NOT NULL,
                     amount TEXT NOT NULL,
@@ -140,8 +263,8 @@ def init_db():
                 )"""
             )
             con.execute(
-                """CREATE TABLE IF NOT EXISTS subscribers (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                f"""CREATE TABLE IF NOT EXISTS subscribers (
+                    id {pk_sql},
                     full_name TEXT NOT NULL,
                     entity TEXT NOT NULL,
                     email TEXT NOT NULL,
@@ -178,7 +301,7 @@ def init_db():
                     'Invest →'
                 )"""
             )
-            sc_cols = {r["name"] for r in con.execute("PRAGMA table_info(site_content)")}
+            sc_cols = _get_table_columns(con, "site_content", is_postgres=is_pg)
             extra_sc_cols = {
                 "services_eyebrow": "TEXT NOT NULL DEFAULT 'Explore'",
                 "services_heading": "TEXT NOT NULL DEFAULT 'Services & investment plans'",
@@ -191,7 +314,7 @@ def init_db():
                 if col_name not in sc_cols:
                     con.execute(f"ALTER TABLE site_content ADD COLUMN {col_name} {col_def}")
 
-            cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
+            cols = _get_table_columns(con, "users", is_postgres=is_pg)
             if "status" not in cols:
                 con.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
             if "referral_code" not in cols:
@@ -209,7 +332,8 @@ def init_db():
                 code = f"SCV-{secrets.token_hex(3).upper()}"
                 con.execute("UPDATE users SET referral_code=? WHERE id=?", (code, u["id"]))
 
-            existing_listings = con.execute("SELECT COUNT(*) FROM listings").fetchone()[0]
+            count_row = con.execute("SELECT COUNT(*) AS cnt FROM listings").fetchone()
+            existing_listings = count_row["cnt"] if isinstance(count_row, dict) else count_row[0]
             if existing_listings == 0:
                 now = datetime.now(timezone.utc).isoformat()
                 default_plans = [
@@ -223,7 +347,7 @@ def init_db():
                     "INSERT INTO listings(title, description, price, image, published, created_at) VALUES(?, ?, ?, ?, ?, ?)",
                     default_plans,
                 )
-    except sqlite3.Error as exc:
+    except Exception as exc:
         app.logger.error("Database initialization warning: %s", exc)
 
 
@@ -602,8 +726,15 @@ def register():
                 )
             flash("Account created. You can now log in.")
             return redirect(url_for("login"))
-        except sqlite3.IntegrityError:
-            flash("An account with that email already exists.")
+        except Exception as exc:
+            is_unique_violation = isinstance(exc, sqlite3.IntegrityError) or (
+                psycopg2 is not None and isinstance(exc, psycopg2.IntegrityError)
+            )
+            if is_unique_violation:
+                flash("An account with that email already exists.")
+            else:
+                app.logger.error("Registration error: %s", exc)
+                flash("Could not complete registration. Please try again.")
     return render_template("register.html", ref_code=ref_code)
 
 
@@ -642,8 +773,10 @@ def member_dashboard():
             referral_code = f"SCV-{secrets.token_hex(3).upper()}"
             con.execute("UPDATE users SET referral_code=? WHERE id=?", (referral_code, user["id"]))
             user = con.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
-        referral_count = con.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (session["user_id"],)).fetchone()[0]
-        count = con.execute("SELECT COUNT(*) FROM listings WHERE published=1").fetchone()[0]
+        ref_row = con.execute("SELECT COUNT(*) AS cnt FROM users WHERE referred_by=?", (session["user_id"],)).fetchone()
+        referral_count = ref_row["cnt"] if isinstance(ref_row, dict) else ref_row[0]
+        cnt_row = con.execute("SELECT COUNT(*) AS cnt FROM listings WHERE published=1").fetchone()
+        count = cnt_row["cnt"] if isinstance(cnt_row, dict) else cnt_row[0]
         raw_investments = con.execute("SELECT * FROM investments WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
         withdrawals = con.execute("SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC", (session["user_id"],)).fetchall()
         total_invested, total_withdrawn, total_balance = get_member_totals(con, session["user_id"])
@@ -788,8 +921,10 @@ def admin_dashboard():
         withdrawals = con.execute(
             "SELECT w.*, u.name AS user_name, u.email AS user_email FROM withdrawals w LEFT JOIN users u ON w.user_id = u.id ORDER BY w.id DESC"
         ).fetchall()
-        total = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        active = con.execute("SELECT COUNT(*) FROM users WHERE status='active'").fetchone()[0]
+        tot_row = con.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
+        total = tot_row["cnt"] if isinstance(tot_row, dict) else tot_row[0]
+        act_row = con.execute("SELECT COUNT(*) AS cnt FROM users WHERE status='active'").fetchone()
+        active = act_row["cnt"] if isinstance(act_row, dict) else act_row[0]
     return render_template(
         "admin.html",
         users=users,
