@@ -285,6 +285,8 @@ def init_db() -> None:
 
         # Safe column migrations for existing deployments
         user_cols = _get_table_columns(con, "users", is_postgres=is_pg)
+        if "role" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
         if "status" not in user_cols:
             con.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
         if "referral_code" not in user_cols:
@@ -335,32 +337,32 @@ def init_db() -> None:
         admin_password = os.environ.get("ADMIN_PASSWORD") or ""
         admin_name = (os.environ.get("ADMIN_NAME") or "Suma Admin").strip()
         if admin_email and admin_password:
-            existing_admin = con.execute(
-                "SELECT id FROM users WHERE LOWER(email)=?", (admin_email,)
-            ).fetchone()
-            if not existing_admin:
-                ref_code = f"SCV{secrets.token_hex(3).upper()}"
-                con.execute(
-                    """
-                    INSERT INTO users(name, email, password_hash, role, status, referral_code, created_at)
-                    VALUES(?, ?, ?, 'admin', 'active', ?, ?)
-                    """,
-                    (
-                        admin_name,
-                        admin_email,
-                        generate_password_hash(admin_password),
-                        ref_code,
-                        datetime.now(timezone.utc).isoformat(),
-                    ),
-                )
-
-
-# ---------------------------------------------------------------------------
-# Flask app setup and security helpers
-# ---------------------------------------------------------------------------
-
-app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+            try:
+                existing_admin = con.execute(
+                    "SELECT id FROM users WHERE LOWER(email)=?", (admin_email,)
+                ).fetchone()
+                if not existing_admin:
+                    ref_code = f"SCV{secrets.token_hex(3).upper()}"
+                    con.execute(
+                        """
+                        INSERT INTO users(name, email, password_hash, role, status, referral_code, created_at)
+                        VALUES(?, ?, ?, 'admin', 'active', ?, ?)
+                        """,
+                        (
+                            admin_name,
+                            admin_email,
+                            generate_password_hash(admin_password),
+                            ref_code,
+                            datetime.now(timezone.utc).isoformat(),
+                        ),
+                    )
+                else:
+                    con.execute(
+                        "UPDATE users SET role='admin' WHERE LOWER(email)=?",
+                        (admin_email,),
+                    )
+            except Exception as exc:
+                app.logger.error("Admin bootstrap skipped due to schema state: %s", exc)
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + (512 * 1024)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -1032,7 +1034,7 @@ def checkout(item_id: int) -> Any:
         <p style="font-weight: 700; color: #14532d; margin: 0.6rem 0;">Tier Range: {{ listing.price }}</p>
         {% endif %}
 
-         <div style="margin: 1rem 0; padding: 1rem; border-radius: 10px; background: rgba(255,255,255,0.85); border: 1px solid rgba(22,163,74,0.25);">
+        <div style="margin: 1rem 0; padding: 1rem; border-radius: 10px; background: rgba(255,255,255,0.85); border: 1px solid rgba(22,163,74,0.25);">
           <p style="margin: 0 0 0.4rem 0; font-weight: 700;">Deposit Wallet Addresses:</p>
           <p style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all;"><strong>BTC:</strong> {{ wallets['Bitcoin (BTC)'] }}</p>
           <p style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all;"><strong>ETH:</strong> {{ wallets['Ethereum (ETH)'] }}</p>
@@ -1104,24 +1106,50 @@ def request_withdrawal() -> Response:
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login() -> Any:
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
+        identifier = (
+            request.form.get("username")
+            or request.form.get("email")
+            or request.form.get("identifier")
+            or ""
+        ).strip()
+        ident_lower = identifier.lower()
         password = request.form.get("password") or ""
 
-        with db() as con:
-            admin_user = con.execute(
-                "SELECT * FROM users WHERE LOWER(email)=? AND role='admin'", (email,)
-            ).fetchone()
+        admin_user = None
+        try:
+            with db() as con:
+                cols = _get_table_columns(con, "users", is_postgres=_is_postgres())
+                if "role" in cols:
+                    admin_user = con.execute(
+                        "SELECT * FROM users WHERE role='admin' AND (LOWER(email)=? OR LOWER(name)=?)",
+                        (ident_lower, ident_lower),
+                    ).fetchone()
+                else:
+                    admin_user = con.execute(
+                        "SELECT * FROM users WHERE LOWER(email)=? OR LOWER(name)=?",
+                        (ident_lower, ident_lower),
+                    ).fetchone()
+        except Exception as exc:
+            app.logger.error("Admin login DB query failed: %s", exc)
 
         env_admin_email = (os.environ.get("ADMIN_EMAIL") or "").strip().lower()
+        env_admin_username = (os.environ.get("ADMIN_USERNAME") or "").strip().lower()
         env_admin_password = os.environ.get("ADMIN_PASSWORD") or ""
 
-        valid_db_admin = bool(
-            admin_user and check_password_hash(admin_user["password_hash"], password)
+        valid_db_admin = False
+        if admin_user and admin_user["password_hash"]:
+            try:
+                valid_db_admin = bool(check_password_hash(admin_user["password_hash"], password))
+            except Exception as exc:
+                app.logger.error("Admin password hash check failed: %s", exc)
+
+        matched_env_ident = bool(
+            (env_admin_email and ident_lower == env_admin_email)
+            or (env_admin_username and ident_lower == env_admin_username)
         )
         valid_env_admin = bool(
-            env_admin_email
+            matched_env_ident
             and env_admin_password
-            and email == env_admin_email
             and secrets.compare_digest(password, env_admin_password)
         )
 
@@ -1130,7 +1158,7 @@ def admin_login() -> Any:
             flash("Signed in to admin dashboard.")
             return redirect(url_for("admin_dashboard"))
 
-        flash("Invalid admin credentials.")
+        flash("Invalid admin username/email or password.")
         return redirect(url_for("admin_login"))
 
     from flask import render_template_string
@@ -1144,8 +1172,8 @@ def admin_login() -> Any:
         <h1>Admin sign in</h1>
         <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <label>Admin Email
-            <input type="email" name="email" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          <label>Admin Username or Email
+            <input type="text" name="username" placeholder="Username or email" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
           </label>
           <label>Password
             <input type="password" name="password" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
