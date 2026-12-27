@@ -292,6 +292,8 @@ def init_db() -> None:
 
         # Safe column migrations for existing deployments
         user_cols = _get_table_columns(con, "users", is_postgres=is_pg)
+        if "password_hash" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
         if "role" not in user_cols:
             con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
         if "status" not in user_cols:
@@ -308,8 +310,30 @@ def init_db() -> None:
             con.execute("ALTER TABLE listings ADD COLUMN image_mime TEXT NOT NULL DEFAULT ''")
 
         inv_cols = _get_table_columns(con, "investments", is_postgres=is_pg)
+        if "listing_id" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN listing_id INTEGER NOT NULL DEFAULT 0")
+        if "plan_title" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN plan_title TEXT NOT NULL DEFAULT ''")
+        if "crypto" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN crypto TEXT NOT NULL DEFAULT 'Bitcoin (BTC)'")
+        if "wallet_address" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN wallet_address TEXT NOT NULL DEFAULT ''")
         if "tx_ref" not in inv_cols:
             con.execute("ALTER TABLE investments ADD COLUMN tx_ref TEXT NOT NULL DEFAULT ''")
+        if "status" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+        if "created_at" not in inv_cols:
+            con.execute("ALTER TABLE investments ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+
+        wd_cols = _get_table_columns(con, "withdrawals", is_postgres=is_pg)
+        if "asset" not in wd_cols:
+            con.execute("ALTER TABLE withdrawals ADD COLUMN asset TEXT NOT NULL DEFAULT 'Bitcoin (BTC)'")
+        if "destination_address" not in wd_cols:
+            con.execute("ALTER TABLE withdrawals ADD COLUMN destination_address TEXT NOT NULL DEFAULT ''")
+        if "status" not in wd_cols:
+            con.execute("ALTER TABLE withdrawals ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+        if "created_at" not in wd_cols:
+            con.execute("ALTER TABLE withdrawals ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
 
         # Seed default site content if missing
         for key, val in DEFAULT_CONTENT.items():
@@ -995,7 +1019,18 @@ def member_dashboard() -> str:
 @app.route("/checkout/<int:item_id>", methods=["GET", "POST"])
 @login_required
 def checkout(item_id: int) -> Any:
+    """Require an active logged-in member session for both viewing and submitting checkout."""
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please log in to your member account before investing.")
+        return redirect(url_for("login"))
+
     with db() as con:
+        active_user = con.execute("SELECT id, status FROM users WHERE id=?", (user_id,)).fetchone()
+        if not active_user or (active_user["status"] or "active").lower() != "active":
+            session.pop("user_id", None)
+            flash("Please log in to an active member account before investing.")
+            return redirect(url_for("login"))
         listing = con.execute("SELECT * FROM listings WHERE id=?", (item_id,)).fetchone()
     if not listing:
         abort(404)
@@ -1009,22 +1044,39 @@ def checkout(item_id: int) -> Any:
             return redirect(url_for("checkout", item_id=item_id))
 
         wallet_addr = WALLET_ADDRESSES.get(crypto, WALLET_ADDRESSES["Bitcoin (BTC)"])
+        now_iso = datetime.now(timezone.utc).isoformat()
         with db() as con:
+            inv_cols = _get_table_columns(con, "investments", is_postgres=_is_postgres())
+            insert_cols = ["user_id", "amount"]
+            insert_vals: List[Any] = [user_id, amount]
+
+            if "listing_id" in inv_cols:
+                insert_cols.append("listing_id")
+                insert_vals.append(listing["id"])
+            if "plan_title" in inv_cols:
+                insert_cols.append("plan_title")
+                insert_vals.append(listing["title"])
+            if "crypto" in inv_cols:
+                insert_cols.append("crypto")
+                insert_vals.append(crypto)
+            if "wallet_address" in inv_cols:
+                insert_cols.append("wallet_address")
+                insert_vals.append(wallet_addr)
+            if "tx_ref" in inv_cols:
+                insert_cols.append("tx_ref")
+                insert_vals.append(tx_ref)
+            if "status" in inv_cols:
+                insert_cols.append("status")
+                insert_vals.append("pending")
+            if "created_at" in inv_cols:
+                insert_cols.append("created_at")
+                insert_vals.append(now_iso)
+
+            placeholders = ", ".join(["?"] * len(insert_cols))
+            col_list_sql = ", ".join(insert_cols)
             con.execute(
-                """
-                INSERT INTO investments(user_id, listing_id, plan_title, amount, crypto, wallet_address, tx_ref, status, created_at)
-                VALUES(?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-                """,
-                (
-                    session["user_id"],
-                    listing["id"],
-                    listing["title"],
-                    amount,
-                    crypto,
-                    wallet_addr,
-                    tx_ref,
-                    datetime.now(timezone.utc).isoformat(),
-                ),
+                f"INSERT INTO investments({col_list_sql}) VALUES({placeholders})",
+                tuple(insert_vals),
             )
         flash("Investment request submitted! An admin will review and approve it shortly.")
         return redirect(url_for("member_dashboard"))
@@ -1146,7 +1198,7 @@ def admin_login() -> Any:
         env_admin_password = os.environ.get("ADMIN_PASSWORD") or ""
 
         valid_db_admin = False
-        if admin_user and admin_user["password_hash"]:
+        if admin_user and "password_hash" in admin_user.keys() and admin_user["password_hash"]:
             try:
                 valid_db_admin = bool(check_password_hash(admin_user["password_hash"], password))
             except Exception as exc:
@@ -1209,23 +1261,33 @@ def admin_logout() -> Response:
 def admin_dashboard() -> str:
     with db() as con:
         listings = con.execute("SELECT * FROM listings ORDER BY id ASC").fetchall()
-        members = con.execute(
-            "SELECT * FROM users WHERE role='member' ORDER BY id DESC"
-        ).fetchall()
+        user_cols = _get_table_columns(con, "users", is_postgres=_is_postgres())
+        if "role" in user_cols:
+            members = con.execute(
+                "SELECT * FROM users WHERE role='member' ORDER BY id DESC"
+            ).fetchall()
+        else:
+            members = con.execute("SELECT * FROM users ORDER BY id DESC").fetchall()
+
+        inv_cols = _get_table_columns(con, "investments", is_postgres=_is_postgres())
+        inv_order = "ORDER BY inv.id DESC" if "id" in inv_cols else ""
         investments = con.execute(
-            """
+            f"""
             SELECT inv.*, u.name AS member_name, u.email AS member_email
             FROM investments inv
             LEFT JOIN users u ON u.id = inv.user_id
-            ORDER BY inv.id DESC
+            {inv_order}
             """
         ).fetchall()
+
+        wd_cols = _get_table_columns(con, "withdrawals", is_postgres=_is_postgres())
+        wd_order = "ORDER BY wd.id DESC" if "id" in wd_cols else ""
         withdrawals = con.execute(
-            """
+            f"""
             SELECT wd.*, u.name AS member_name, u.email AS member_email
             FROM withdrawals wd
             LEFT JOIN users u ON u.id = wd.user_id
-            ORDER BY wd.id DESC
+            {wd_order}
             """
         ).fetchall()
         subscribers = con.execute(
