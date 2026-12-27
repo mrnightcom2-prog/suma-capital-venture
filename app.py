@@ -673,25 +673,34 @@ def home() -> str:
 def listing_image(item_id: int) -> Response:
     """Serve listing images stored in the database, falling back to static/uploads."""
     with db() as con:
+        listing_cols = _get_table_columns(con, "listings", is_postgres=_is_postgres())
+        select_cols = [c for c in ("image", "image_data", "image_mime") if c in listing_cols]
+        if not select_cols:
+            abort(404)
         item = con.execute(
-            "SELECT image, image_data, image_mime FROM listings WHERE id=?",
+            f"SELECT {', '.join(select_cols)} FROM listings WHERE id=?",
             (item_id,),
         ).fetchone()
     if not item:
         abort(404)
 
-    if item["image_data"]:
+    item_keys = set(item.keys()) if hasattr(item, "keys") else set()
+    image_data_val = item["image_data"] if "image_data" in item_keys and item["image_data"] else ""
+    image_mime_val = item["image_mime"] if "image_mime" in item_keys and item["image_mime"] else ""
+    image_val = item["image"] if "image" in item_keys and item["image"] else ""
+
+    if image_data_val:
         try:
-            raw_bytes = base64.b64decode(item["image_data"])
-            mime = item["image_mime"] or "image/jpeg"
+            raw_bytes = base64.b64decode(image_data_val)
+            mime = image_mime_val or "image/jpeg"
             return Response(raw_bytes, mimetype=mime)
         except Exception as exc:
             app.logger.error("Failed to decode image_data for listing %s: %s", item_id, exc)
 
-    if item["image"]:
-        disk_path = UPLOAD_DIR / item["image"]
+    if image_val:
+        disk_path = UPLOAD_DIR / image_val
         if disk_path.exists() and disk_path.is_file():
-            ext = item["image"].rsplit(".", 1)[-1].lower()
+            ext = image_val.rsplit(".", 1)[-1].lower()
             mime_map = {
                 "png": "image/png",
                 "jpg": "image/jpeg",
@@ -1605,21 +1614,28 @@ def add_listing() -> Response:
             app.logger.error("Failed to process uploaded image: %s", exc)
 
     with db() as con:
+        listing_cols = _get_table_columns(con, "listings", is_postgres=_is_postgres())
+        insert_cols = ["title", "description", "price", "published"]
+        insert_vals: List[Any] = [title, description, price, published]
+
+        if "image" in listing_cols:
+            insert_cols.append("image")
+            insert_vals.append(image_name)
+        if "image_data" in listing_cols:
+            insert_cols.append("image_data")
+            insert_vals.append(image_b64)
+        if "image_mime" in listing_cols:
+            insert_cols.append("image_mime")
+            insert_vals.append(image_mime)
+        if "created_at" in listing_cols:
+            insert_cols.append("created_at")
+            insert_vals.append(datetime.now(timezone.utc).isoformat())
+
+        placeholders = ", ".join(["?"] * len(insert_cols))
+        col_list_sql = ", ".join(insert_cols)
         con.execute(
-            """
-            INSERT INTO listings(title, description, price, image, image_data, image_mime, published, created_at)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                title,
-                description,
-                price,
-                image_name,
-                image_b64,
-                image_mime,
-                published,
-                datetime.now(timezone.utc).isoformat(),
-            ),
+            f"INSERT INTO listings({col_list_sql}) VALUES({placeholders})",
+            tuple(insert_vals),
         )
     flash("Plan / service added.")
     return redirect(url_for("admin_dashboard"))
@@ -1634,6 +1650,15 @@ def edit_listing(item_id: int) -> Any:
     if not item:
         abort(404)
 
+    item_keys = set(item.keys()) if hasattr(item, "keys") else set()
+    existing_image = item["image"] if "image" in item_keys and item["image"] else ""
+    existing_image_data = (
+        item["image_data"] if "image_data" in item_keys and item["image_data"] else ""
+    )
+    existing_image_mime = (
+        item["image_mime"] if "image_mime" in item_keys and item["image_mime"] else ""
+    )
+
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
@@ -1644,9 +1669,9 @@ def edit_listing(item_id: int) -> Any:
             flash("Plan or service title and description are required.")
             return redirect(url_for("edit_listing", item_id=item_id))
 
-        image_name = item["image"] or ""
-        image_b64 = item["image_data"] or ""
-        image_mime = item["image_mime"] or ""
+        image_name = existing_image
+        image_b64 = existing_image_data
+        image_mime = existing_image_mime
 
         uploaded = request.files.get("image")
         if uploaded and uploaded.filename and allowed_file(uploaded.filename):
@@ -1679,13 +1704,22 @@ def edit_listing(item_id: int) -> Any:
                 app.logger.error("Failed to process updated image: %s", exc)
 
         with db() as con:
+            listing_cols = _get_table_columns(con, "listings", is_postgres=_is_postgres())
+            set_clauses = ["title=?", "description=?", "price=?", "published=?"]
+            params: List[Any] = [title, description, price, published]
+            if "image" in listing_cols:
+                set_clauses.append("image=?")
+                params.append(image_name)
+            if "image_data" in listing_cols:
+                set_clauses.append("image_data=?")
+                params.append(image_b64)
+            if "image_mime" in listing_cols:
+                set_clauses.append("image_mime=?")
+                params.append(image_mime)
+            params.append(item_id)
             con.execute(
-                """
-                UPDATE listings
-                SET title=?, description=?, price=?, image=?, image_data=?, image_mime=?, published=?
-                WHERE id=?
-                """,
-                (title, description, price, image_name, image_b64, image_mime, published, item_id),
+                f"UPDATE listings SET {', '.join(set_clauses)} WHERE id=?",
+                tuple(params),
             )
         flash("Plan / service updated.")
         return redirect(url_for("admin_dashboard"))
