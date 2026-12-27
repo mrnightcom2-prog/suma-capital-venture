@@ -147,7 +147,7 @@
           {% else %}10%
           {% endif %}
         </span>
-        <a class="button" href="{{ url_for('checkout', item_id=item.id) }}" style="display: block; width: 100%; text-align: center; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 10px 22px rgba(20, 83, 45, 0.28);">Invest Now →</a>
+        <a class="button" href="{{ url_for('checkout', item_id=item.id) if session.get('user_id') else url_for('login') }}" style="display: block; width: 100%; text-align: center; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 10px 22px rgba(20, 83, 45, 0.28);">Invest Now →</a>
         {% endif %}
       </div>
     </article>
