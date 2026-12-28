@@ -733,20 +733,46 @@ def home() -> str:
     return render_template("home.html", content=get_content(), listings=listings)
 
 
+def _fallback_listing_svg() -> Response:
+    """Return a clean branded SVG graphic when a listing has no stored image."""
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d2b1d"/>
+      <stop offset="60%" stop-color="#14532d"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <circle cx="670" cy="85" r="120" fill="#86efac" opacity="0.10"/>
+  <circle cx="130" cy="390" r="140" fill="#f5c642" opacity="0.09"/>
+  <text x="56" y="195" fill="#86efac" font-family="Arial, sans-serif" font-size="18" font-weight="bold" letter-spacing="3">SUMA CAPITAL VENTURE</text>
+  <text x="56" y="242" fill="#ffffff" font-family="Arial, sans-serif" font-size="36" font-weight="bold">Sustainable Capital Allocation</text>
+  <text x="56" y="282" fill="#dcfce7" font-family="Arial, sans-serif" font-size="20">Long-Term Real &amp; Digital Asset Strategies</text>
+</svg>"""
+    return Response(svg, mimetype="image/svg+xml")
+
+
 @app.route("/listing-image/<int:item_id>")
 def listing_image(item_id: int) -> Response:
-    """Serve listing images stored in the database, falling back to static/uploads."""
-    with db() as con:
-        listing_cols = _get_table_columns(con, "listings", is_postgres=_is_postgres())
-        select_cols = [c for c in ("image", "image_data", "image_mime") if c in listing_cols]
-        if not select_cols:
-            abort(404)
-        item = con.execute(
-            f"SELECT {', '.join(select_cols)} FROM listings WHERE id=?",
-            (item_id,),
-        ).fetchone()
+    """Serve listing images stored in the database, falling back to static/uploads or branded SVG."""
+    try:
+        with db() as con:
+            listing_cols = _get_table_columns(con, "listings", is_postgres=_is_postgres())
+            select_cols = [c for c in ("image", "image_data", "image_mime") if c in listing_cols]
+            if select_cols:
+                item = con.execute(
+                    f"SELECT {', '.join(select_cols)} FROM listings WHERE id=?",
+                    (item_id,),
+                ).fetchone()
+            else:
+                item = None
+    except Exception as exc:
+        app.logger.error("Failed to query listing image %s: %s", item_id, exc)
+        return _fallback_listing_svg()
+
     if not item:
-        abort(404)
+        return _fallback_listing_svg()
 
     item_keys = set(item.keys()) if hasattr(item, "keys") else set()
     image_data_val = item["image_data"] if "image_data" in item_keys and item["image_data"] else ""
@@ -756,8 +782,9 @@ def listing_image(item_id: int) -> Response:
     if image_data_val:
         try:
             raw_bytes = base64.b64decode(image_data_val)
-            mime = image_mime_val or "image/jpeg"
-            return Response(raw_bytes, mimetype=mime)
+            if raw_bytes:
+                mime = image_mime_val or "image/jpeg"
+                return Response(raw_bytes, mimetype=mime)
         except Exception as exc:
             app.logger.error("Failed to decode image_data for listing %s: %s", item_id, exc)
 
@@ -777,7 +804,7 @@ def listing_image(item_id: int) -> Response:
                 mimetype=mime_map.get(ext, "application/octet-stream"),
             )
 
-    abort(404)
+    return _fallback_listing_svg()
 
 
 @app.route("/plans", endpoint="plans")
