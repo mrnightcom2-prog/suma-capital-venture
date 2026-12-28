@@ -906,12 +906,31 @@ def register() -> Any:
 
                 pw_hash = generate_password_hash(password)
                 now_iso = datetime.now(timezone.utc).isoformat()
+                user_cols = _get_table_columns(con, "users", is_postgres=_is_postgres())
+                insert_cols = ["name", "email", "password_hash"]
+                insert_vals: List[Any] = [name, email, pw_hash]
+
+                if "role" in user_cols:
+                    insert_cols.append("role")
+                    insert_vals.append("member")
+                if "status" in user_cols:
+                    insert_cols.append("status")
+                    insert_vals.append("active")
+                if "referral_code" in user_cols:
+                    insert_cols.append("referral_code")
+                    insert_vals.append(own_code)
+                if "referred_by" in user_cols:
+                    insert_cols.append("referred_by")
+                    insert_vals.append(referred_by_id)
+                if "created_at" in user_cols:
+                    insert_cols.append("created_at")
+                    insert_vals.append(now_iso)
+
+                placeholders = ", ".join(["?"] * len(insert_cols))
+                col_list_sql = ", ".join(insert_cols)
                 con.execute(
-                    """
-                    INSERT INTO users(name, email, password_hash, role, status, referral_code, referred_by, created_at)
-                    VALUES(?, ?, ?, 'member', 'active', ?, ?, ?)
-                    """,
-                    (name, email, pw_hash, own_code, referred_by_id, now_iso),
+                    f"INSERT INTO users({col_list_sql}) VALUES({placeholders})",
+                    tuple(insert_vals),
                 )
                 created = con.execute("SELECT id FROM users WHERE LOWER(email)=?", (email,)).fetchone()
                 new_id = int(created["id"]) if created else 0
