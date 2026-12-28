@@ -407,6 +407,8 @@ def init_db() -> None:
                     )
             except Exception as exc:
                 app.logger.error("Admin bootstrap skipped due to schema state: %s", exc)
+
+
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + (512 * 1024)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -572,8 +574,8 @@ def _build_email_html(subject: str, text_body: str) -> str:
         "EMAIL_BANNER_URL",
         "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1200&q=80",
     )
-    safe_subject = escape(subject)
-    safe_body = escape(text_body).replace("\n", "<br>")
+    safe_subject = str(escape(subject))
+    safe_body = str(escape(text_body)).replace("\n", "<br>")
     return f"""<!doctype html>
 <html>
   <body style="margin:0; padding:0; background-color:#e6f2ea; font-family:Arial, Helvetica, sans-serif; color:#0f172a;">
@@ -801,7 +803,7 @@ def terms() -> str:
     </section>
     {% endblock %}
     """
-    return render_template("base.html", title="Terms of Service — Suma Capital Venture") if False else render_template_string_safe(html, "Terms of Service")
+    return render_template_string_safe(html, "Terms of Service")
 
 
 @app.route("/privacy")
@@ -960,35 +962,7 @@ def register() -> Any:
         flash("Welcome to Suma Capital Venture! Your member account is ready.")
         return redirect(url_for("member_dashboard"))
 
-    html = """
-    {% extends "base.html" %}
-    {% block content %}
-    <section class="section" style="max-width: 480px;">
-      <div class="panel">
-        <p class="eyebrow">Member registration</p>
-        <h1>Create your account</h1>
-        <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          {% if ref_code %}<input type="hidden" name="ref" value="{{ ref_code }}">{% endif %}
-          <label>Full Name
-            <input name="name" placeholder="Your full name" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
-          </label>
-          <label>Email Address
-            <input type="email" name="email" placeholder="you@example.com" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
-          </label>
-          <label>Password
-            <input type="password" name="password" placeholder="At least 6 characters" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
-          </label>
-          <button class="button" type="submit">Register</button>
-        </form>
-        <p class="muted" style="margin-top: 1rem;">Already have an account? <a href="{{ url_for('login') }}">Log in</a>.</p>
-      </div>
-    </section>
-    {% endblock %}
-    """
-    return render_template_string_safe(html, "Register — Suma Capital Venture") if False else _render_auth_page(
-        "register", ref_code=ref_param
-    )
+    return _render_auth_page("register", ref_code=ref_param)
 
 
 def _render_auth_page(mode: str, ref_code: str = "") -> str:
@@ -1522,21 +1496,25 @@ def admin_login() -> Any:
                 app.logger.error("Admin password hash check failed: %s", exc)
 
         matched_env_ident = bool(
-            (env_admin_email and ident_lower == env_admin_email)
-            or (env_admin_username and ident_lower == env_admin_username)
+            identifier
+            and (
+                (env_admin_email and ident_lower == env_admin_email)
+                or (env_admin_username and ident_lower == env_admin_username)
+                or (not env_admin_email and not env_admin_username)
+            )
         )
         valid_env_admin = bool(
-            matched_env_ident
-            and env_admin_password
+            env_admin_password
+            and matched_env_ident
             and secrets.compare_digest(password, env_admin_password)
         )
 
         if valid_db_admin or valid_env_admin:
             session["is_admin"] = True
-            flash("Signed in to admin dashboard.")
+            flash("Welcome to the admin dashboard.")
             return redirect(url_for("admin_dashboard"))
 
-        flash("Invalid admin username/email or password.")
+        flash("Invalid admin credentials.")
         return redirect(url_for("admin_login"))
 
     from flask import render_template_string
@@ -1544,25 +1522,65 @@ def admin_login() -> Any:
     tpl = """
     {% extends "base.html" %}
     {% block content %}
-    <section class="section" style="max-width: 440px;">
+    <section class="section" style="max-width: 460px;">
       <div class="panel">
-        <p class="eyebrow">Administration</p>
-        <h1>Admin sign in</h1>
+        <p class="eyebrow">Restricted access</p>
+        <h1>Admin Sign In</h1>
         <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <label>Admin Username or Email
-            <input type="text" name="username" placeholder="Username or email" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          <label>Admin Email or Username
+            <input name="username" placeholder="Admin email or username" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
           </label>
           <label>Password
-            <input type="password" name="password" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+            <input type="password" name="password" placeholder="Admin password" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
           </label>
-          <button class="button" type="submit">Sign in</button>
+          <button class="button" type="submit">Sign In to Admin</button>
         </form>
       </div>
     </section>
     {% endblock %}
     """
     return render_template_string(tpl, title="Admin Sign In — Suma Capital Venture")
+
+
+@app.route("/admin/investment/<int:inv_id>/amount", methods=["POST"])
+@admin_required
+def update_investment_amount(inv_id: int) -> Response:
+    """Allow an admin to update an investment request amount and notify the member."""
+    new_amount = (request.form.get("amount") or "").strip()
+    if not new_amount:
+        flash("Please enter a valid amount.")
+        return redirect(url_for("admin_dashboard"))
+
+    with db() as con:
+        inv = con.execute(
+            """
+            SELECT inv.*, u.name AS member_name, u.email AS member_email
+            FROM investments inv
+            LEFT JOIN users u ON u.id = inv.user_id
+            WHERE inv.id=?
+            """,
+            (inv_id,),
+        ).fetchone()
+        if not inv:
+            flash("Investment request not found.")
+            return redirect(url_for("admin_dashboard"))
+        con.execute("UPDATE investments SET amount=? WHERE id=?", (new_amount, inv_id))
+
+    if inv["member_email"]:
+        send_notification_email(
+            to_email=inv["member_email"],
+            to_name=inv["member_name"] or "",
+            subject="Investment Amount Updated — Suma Capital Venture",
+            body=(
+                f"Hello {inv['member_name'] or 'Member'},\n\n"
+                f"The recorded amount for your {inv['plan_title']} investment has been updated to: {new_amount}.\n\n"
+                f"— Suma Capital Venture"
+            ),
+        )
+
+    flash(f"Investment amount updated to {new_amount}.")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/logout", methods=["POST"])
@@ -1733,7 +1751,12 @@ def admin_dashboard() -> str:
               <td style="padding: 0.5rem; font-weight: 600;">{{ inv.amount }}</td>
               <td style="padding: 0.5rem;">{{ inv.crypto }}</td>
               <td style="padding: 0.5rem;">{{ inv.status|title }}</td>
-              <td style="padding: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <td style="padding: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
+                <form method="post" action="{{ url_for('update_investment_amount', inv_id=inv.id) }}" class="inline" style="display: flex; gap: 0.3rem; align-items: center;">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <input name="amount" value="{{ inv.amount }}" required style="width: 92px; padding: 0.32rem 0.45rem; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.8rem;">
+                  <button class="button secondary" type="submit" style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">Save Amt</button>
+                </form>
                 <form method="post" action="{{ url_for('update_investment_status', inv_id=inv.id) }}" class="inline">
                   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                   <input type="hidden" name="status" value="approved">
@@ -1827,6 +1850,33 @@ def admin_dashboard() -> str:
                   </button>
                 </form>
               </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="muted">No registered members yet.</p>
+        {% endif %}
+      </div>
+
+      <!-- Subscribers -->
+      <div class="panel" style="overflow-x: auto;">
+        <h2>Newsletter Subscribers ({{ subscribers|length }})</h2>
+        {% if subscribers %}
+        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+          <thead>
+            <tr>
+              <th style="padding: 0.5rem;">Name</th>
+              <th style="padding: 0.5rem;">Entity / Role</th>
+              <th style="padding: 0.5rem;">Email</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in subscribers %}
+            <tr>
+              <td style="padding: 0.5rem;">{{ s.full_name }}</td>
+              <td style="padding: 0.5rem;">{{ s.entity }}</td>
+              <td style="padding: 0.5rem;">{{ s.email }}</td>
             </tr>
             {% endfor %}
           </tbody>
