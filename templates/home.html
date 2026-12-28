@@ -89,7 +89,9 @@
       </p>
       <div class="actions" style="margin-top: 1.75rem;">
         <a class="button" href="{{ url_for('plans') }}">Explore Investment Plans</a>
+        {% if not session.get('user_id') %}
         <a class="button secondary" href="{{ url_for('register') }}" style="background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.35);">Create Account</a>
+        {% endif %}
       </div>
     </div>
   </div>
