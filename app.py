@@ -566,6 +566,52 @@ def _compute_investment_rows(investments: List[Any]) -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+def _build_email_html(subject: str, text_body: str) -> str:
+    """Wrap plain-text email content in a branded HTML template with a header photo."""
+    banner_url = os.environ.get(
+        "EMAIL_BANNER_URL",
+        "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1200&q=80",
+    )
+    safe_subject = escape(subject)
+    safe_body = escape(text_body).replace("\n", "<br>")
+    return f"""<!doctype html>
+<html>
+  <body style="margin:0; padding:0; background-color:#e6f2ea; font-family:Arial, Helvetica, sans-serif; color:#0f172a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#e6f2ea; padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px; background-color:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(13,43,29,0.12); border:1px solid #bbf7d0;">
+            <tr>
+              <td style="padding:0; line-height:0;">
+                <img src="{banner_url}" alt="Suma Capital Venture" width="600" style="width:100%; max-width:600px; height:180px; object-fit:cover; display:block; border:0;">
+              </td>
+            </tr>
+            <tr>
+              <td style="background:linear-gradient(90deg, #0d2b1d 0%, #14432d 100%); padding:18px 28px; color:#ffffff;">
+                <p style="margin:0; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:#86efac; font-weight:bold;">Suma Capital Venture</p>
+                <h1 style="margin:6px 0 0 0; font-size:20px; line-height:1.3; color:#ffffff;">{safe_subject}</h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px; font-size:15px; line-height:1.65; color:#1e293b;">
+                {safe_body}
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#f0fdf4; padding:18px 28px; border-top:1px solid #dcfce7; font-size:12px; color:#475569; text-align:center;">
+                <p style="margin:0 0 4px 0; font-weight:bold; color:#0d2b1d;">Suma Capital Venture</p>
+                <p style="margin:0;">Av. Diagonal 640 5F, 08017 Barcelona</p>
+                <p style="margin:6px 0 0 0;">This is an automated account notification.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
 def _post_json(url: str, payload: Dict[str, Any], headers: Dict[str, str], timeout: int = 12) -> Tuple[bool, str]:
     """Send an HTTPS JSON POST request using standard library urllib."""
     body = json.dumps(payload).encode("utf-8")
@@ -596,6 +642,7 @@ def _send_via_brevo(to_email: str, to_name: str, subject: str, text_body: str) -
         "to": [{"email": to_email, "name": to_name or to_email}],
         "subject": subject,
         "textContent": text_body,
+        "htmlContent": _build_email_html(subject, text_body),
     }
     return _post_json(
         "https://api.brevo.com/v3/smtp/email",
@@ -619,6 +666,7 @@ def _send_via_mailjet(to_email: str, to_name: str, subject: str, text_body: str)
                 "To": [{"Email": to_email, "Name": to_name or to_email}],
                 "Subject": subject,
                 "TextPart": text_body,
+                "HTMLPart": _build_email_html(subject, text_body),
             }
         ]
     }
@@ -639,6 +687,7 @@ def _send_via_resend(to_email: str, subject: str, text_body: str) -> Tuple[bool,
         "to": [to_email],
         "subject": subject,
         "text": text_body,
+        "html": _build_email_html(subject, text_body),
     }
     return _post_json(
         "https://api.resend.com/emails",
@@ -838,49 +887,55 @@ def register() -> Any:
             flash("Password must be at least 6 characters long.")
             return redirect(url_for("register", ref=ref_code_input or None))
 
-        with db() as con:
-            existing = con.execute("SELECT id FROM users WHERE LOWER(email)=?", (email,)).fetchone()
-            if existing:
-                flash("An account with that email already exists. Please log in.")
-                return redirect(url_for("login"))
+        new_id = 0
+        own_code = f"SCV{secrets.token_hex(3).upper()}"
+        try:
+            with db() as con:
+                existing = con.execute("SELECT id FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+                if existing:
+                    flash("An account with that email already exists. Please log in.")
+                    return redirect(url_for("login"))
 
-            referred_by_id: Optional[int] = None
-            if ref_code_input:
-                referrer = con.execute(
-                    "SELECT id FROM users WHERE UPPER(referral_code)=?", (ref_code_input,)
-                ).fetchone()
-                if referrer:
-                    referred_by_id = int(referrer["id"])
+                referred_by_id: Optional[int] = None
+                if ref_code_input:
+                    referrer = con.execute(
+                        "SELECT id FROM users WHERE UPPER(referral_code)=?", (ref_code_input,)
+                    ).fetchone()
+                    if referrer:
+                        referred_by_id = int(referrer["id"])
 
-            pw_hash = generate_password_hash(password)
-            now_iso = datetime.now(timezone.utc).isoformat()
-            cur = con.execute(
-                """
-                INSERT INTO users(name, email, password_hash, role, status, referral_code, referred_by, created_at)
-                VALUES(?, ?, ?, 'member', 'active', NULL, ?, ?)
-                """,
-                (name, email, pw_hash, referred_by_id, now_iso),
-            )
-            new_id = getattr(cur, "lastrowid", None)
-            if not new_id:
+                pw_hash = generate_password_hash(password)
+                now_iso = datetime.now(timezone.utc).isoformat()
+                con.execute(
+                    """
+                    INSERT INTO users(name, email, password_hash, role, status, referral_code, referred_by, created_at)
+                    VALUES(?, ?, ?, 'member', 'active', ?, ?, ?)
+                    """,
+                    (name, email, pw_hash, own_code, referred_by_id, now_iso),
+                )
                 created = con.execute("SELECT id FROM users WHERE LOWER(email)=?", (email,)).fetchone()
-                new_id = created["id"] if created else 0
-            own_code = f"SCV{new_id}{secrets.token_hex(2).upper()}"
-            con.execute("UPDATE users SET referral_code=? WHERE id=?", (own_code, new_id))
+                new_id = int(created["id"]) if created else 0
+        except Exception as exc:
+            app.logger.error("Registration error for %s: %s", email, exc)
+            flash("We could not create your account right now. Please try again.")
+            return redirect(url_for("register", ref=ref_code_input or None))
 
-        send_notification_email(
-            to_email=email,
-            to_name=name,
-            subject="Welcome to Suma Capital Venture!",
-            body=(
-                f"Hello {name},\n\n"
-                f"Welcome to Suma Capital Venture! Your member account has been created successfully.\n"
-                f"Your personal referral code is: {own_code}\n\n"
-                f"You can log in anytime at:\n"
-                f"{url_for('login', _external=True)}\n\n"
-                f"— Suma Capital Venture"
-            ),
-        )
+        try:
+            send_notification_email(
+                to_email=email,
+                to_name=name,
+                subject="Welcome to Suma Capital Venture!",
+                body=(
+                    f"Hello {name},\n\n"
+                    f"Welcome to Suma Capital Venture! Your member account has been created successfully.\n"
+                    f"Your personal referral code is: {own_code}\n\n"
+                    f"You can log in anytime at:\n"
+                    f"{url_for('login', _external=True)}\n\n"
+                    f"— Suma Capital Venture"
+                ),
+            )
+        except Exception as exc:
+            app.logger.warning("Welcome email failed for %s: %s", email, exc)
 
         session["user_id"] = new_id
         flash("Welcome to Suma Capital Venture! Your member account is ready.")
