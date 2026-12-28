@@ -56,6 +56,12 @@ DEFAULT_CONTENT: Dict[str, str] = {
         "digital assets, yield strategies, and real-world tranches. Every plan is "
         "structured with transparent terms, clear timelines, and direct member support."
     ),
+    "company_info": (
+        "Suma Capital Venture is an investment and advisory firm headquartered at "
+        "Av. Diagonal 640 5F, 08017 Barcelona. We provide structured digital asset "
+        "allocations, portfolio research, and transparent member reporting across "
+        "short-term and long-term strategies."
+    ),
 }
 
 DEFAULT_LISTINGS: List[Tuple[str, str, str, int]] = [
@@ -857,9 +863,102 @@ def listing_image(item_id: int) -> Response:
 
 @app.route("/plans", endpoint="plans")
 def plans_page() -> str:
+    """Dedicated investment plans page."""
     with db() as con:
         listings = con.execute("SELECT * FROM listings WHERE published=1 ORDER BY id ASC").fetchall()
-    return render_template("home.html", content=get_content(), listings=listings)
+    from flask import render_template_string
+
+    tpl = """
+    {% extends "base.html" %}
+    {% block content %}
+    <section class="section" id="plans">
+      <p class="eyebrow">Allocations</p>
+      <h1>Investment Plans</h1>
+      <p class="muted">Choose an investment plan to review terms and submit an allocation request.</p>
+      <div class="cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.75rem; margin-top: 1.25rem;">
+        {% for item in listings %}
+        <article class="card" style="margin-bottom: 0.5rem;">
+          {% if item.image_data or item.image %}
+          <img src="{{ url_for('listing_image', item_id=item.id) }}" alt="{{ item.title }}" style="width: 100%; height: 210px; object-fit: cover; display: block;">
+          {% endif %}
+          <div class="card-body" style="padding: 1.75rem;">
+            {% if item.price %}
+            <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.6rem; border-radius: 999px; margin-bottom: 0.65rem;">Suma Allocation</span>
+            {% endif %}
+            <h2 style="margin-bottom: 0.6rem; color: #11261a; font-size: 1.25rem;">{{ item.title }}</h2>
+            <p style="color: #374151; line-height: 1.6;">{{ item.description }}</p>
+            {% if item.price %}
+            <strong style="display: block; margin: 1rem 0 0.65rem 0; font-size: 1.25rem; color: #14532d; background: rgba(255, 255, 255, 0.92); padding: 0.65rem 0.9rem; border-radius: 10px; border: 1px solid rgba(22, 163, 74, 0.25); text-align: center;">{{ item.price }}</strong>
+            {% set t = (item.title ~ ' ' ~ item.description)|lower %}
+            <span style="display: inline-block; margin-bottom: 1.15rem; font-size: 0.8rem; font-weight: 700; color: #15803d; background: rgba(22, 163, 74, 0.12); padding: 0.25rem 0.65rem; border-radius: 999px;">
+              Est. Profit:
+              {% if 'foundation' in t %}10% (7 days)
+              {% elif 'growth' in t %}10% (14 days)
+              {% elif 'premium' in t %}10% (30 days)
+              {% elif 'real estate' in t or 'elite' in t or 'select' in t %}10% Monthly (1 year)
+              {% else %}10%
+              {% endif %}
+            </span>
+            <a class="button" href="{{ url_for('checkout', item_id=item.id) if session.get('user_id') else url_for('login') }}" style="display: block; width: 100%; text-align: center; padding: 0.85rem 1.25rem; border-radius: 10px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 10px 22px rgba(20, 83, 45, 0.28);">Invest Now →</a>
+            {% endif %}
+          </div>
+        </article>
+        {% else %}
+        <div class="empty">New investment plans will appear here when published.</div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endblock %}
+    """
+    return render_template_string(tpl, title="Investment Plans — Suma Capital Venture", listings=listings)
+
+
+@app.route("/services", endpoint="services")
+def services_page() -> str:
+    """Dedicated services page displaying company information and available services."""
+    with db() as con:
+        listings = con.execute("SELECT * FROM listings WHERE published=1 ORDER BY id ASC").fetchall()
+    content = get_content()
+    from flask import render_template_string
+
+    tpl = """
+    {% extends "base.html" %}
+    {% block content %}
+    <section class="section" id="services" style="max-width: 980px;">
+      <div class="panel" style="margin-bottom: 1.75rem; padding: 2rem;">
+        <p class="eyebrow">Company Information</p>
+        <h1>Services &amp; About Suma Capital Venture</h1>
+        <p style="line-height: 1.7; color: #1e293b; margin-top: 0.75rem;">{{ content.company_info }}</p>
+        <p class="muted" style="line-height: 1.65; margin-top: 0.75rem;">{{ content.about }}</p>
+      </div>
+
+      <p class="eyebrow">Capabilities</p>
+      <h2>Our Services</h2>
+      <p class="muted">Explore our core offerings and operational services.</p>
+      <div class="cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.5rem; margin-top: 1rem;">
+        {% for item in listings %}
+        <article class="card" style="margin-bottom: 0.5rem;">
+          {% if item.image_data or item.image %}
+          <img src="{{ url_for('listing_image', item_id=item.id) }}" alt="{{ item.title }}" style="width: 100%; height: 190px; object-fit: cover; display: block;">
+          {% endif %}
+          <div class="card-body" style="padding: 1.5rem;">
+            <h3 style="margin-bottom: 0.5rem; color: #11261a;">{{ item.title }}</h3>
+            <p style="color: #374151; line-height: 1.6;">{{ item.description }}</p>
+            {% if item.price %}
+            <p style="margin-top: 0.75rem; font-weight: 700; color: #14532d;">{{ item.price }}</p>
+            {% endif %}
+          </div>
+        </article>
+        {% else %}
+        <div class="empty">Service details will appear here when published.</div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endblock %}
+    """
+    return render_template_string(
+        tpl, title="Services — Suma Capital Venture", content=content, listings=listings
+    )
 
 
 @app.route("/terms")
@@ -1736,7 +1835,7 @@ def admin_dashboard() -> str:
 
       <!-- Homepage Content -->
       <div class="panel" style="margin-bottom: 1.5rem;">
-        <h2>Homepage Content</h2>
+        <h2>Homepage &amp; Company Content</h2>
         <form method="post" action="{{ url_for('update_content') }}" style="display: grid; gap: 0.85rem; margin-top: 0.75rem;">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <label>Hero Headline
@@ -1747,6 +1846,9 @@ def admin_dashboard() -> str:
           </label>
           <label>Who We Are / About Text
             <textarea name="about" rows="3" required style="width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1;">{{ content.about }}</textarea>
+          </label>
+          <label>Company Information (Shown on Services Page)
+            <textarea name="company_info" rows="4" required style="width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1;">{{ content.company_info }}</textarea>
           </label>
           <button class="button" type="submit">Save Content</button>
         </form>
@@ -1994,8 +2096,9 @@ def update_content() -> Response:
     headline = request.form.get("headline", "").strip()
     subheadline = request.form.get("subheadline", "").strip()
     about = request.form.get("about", "").strip()
-    if not headline or not subheadline or not about:
-        flash("All homepage content fields are required.")
+    company_info = request.form.get("company_info", "").strip()
+    if not headline or not subheadline or not about or not company_info:
+        flash("All content fields are required.")
         return redirect(url_for("admin_dashboard"))
 
     with db() as con:
@@ -2005,13 +2108,14 @@ def update_content() -> Response:
                 ("headline", headline),
                 ("subheadline", subheadline),
                 ("about", about),
+                ("company_info", company_info),
             ]:
                 existing = con.execute("SELECT key FROM site_content WHERE key=?", (key,)).fetchone()
                 if existing:
                     con.execute("UPDATE site_content SET value=? WHERE key=?", (val, key))
                 else:
                     con.execute("INSERT INTO site_content(key, value) VALUES(?, ?)", (key, val))
-    flash("Homepage content saved.")
+    flash("Homepage and company content saved.")
     return redirect(url_for("admin_dashboard"))
 
 
