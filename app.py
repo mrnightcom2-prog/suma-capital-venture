@@ -1555,10 +1555,11 @@ def checkout(item_id: int) -> Any:
         {% endif %}
 
         <div style="margin: 1rem 0; padding: 1rem; border-radius: 10px; background: rgba(255,255,255,0.85); border: 1px solid rgba(22,163,74,0.25);">
-          <p style="margin: 0 0 0.4rem 0; font-weight: 700;">Deposit Wallet Addresses:</p>
-          <p style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all;"><strong>BTC:</strong> {{ wallets['Bitcoin (BTC)'] }}</p>
-          <p style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all;"><strong>ETH:</strong> {{ wallets['Ethereum (ETH)'] }}</p>
-          <p style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all;"><strong>USDT:</strong> {{ wallets['Tether (USDT)'] }}</p>
+          <p style="margin: 0 0 0.4rem 0; font-weight: 700;">Deposit Wallet Address (<span id="selectedWalletLabel">Bitcoin (BTC)</span>):</p>
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <p id="selectedWalletAddress" style="margin: 0.2rem 0; font-size: 0.88rem; word-break: break-all; flex: 1; min-width: 180px;">{{ wallets['Bitcoin (BTC)'] }}</p>
+            <button type="button" id="copyWalletBtn" class="button secondary" style="padding: 0.45rem 0.85rem; font-size: 0.82rem; white-space: nowrap;">Copy Wallet</button>
+          </div>
         </div>
 
         <form method="post" style="display: grid; gap: 0.9rem;">
@@ -1567,7 +1568,7 @@ def checkout(item_id: int) -> Any:
             <input name="amount" placeholder="$1,000" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
           </label>
           <label>Payment Asset
-            <select name="crypto" style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+            <select id="cryptoSelect" name="crypto" style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
               <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
               <option value="Ethereum (ETH)">Ethereum (ETH)</option>
               <option value="Tether (USDT)">Tether (USDT)</option>
@@ -1578,6 +1579,45 @@ def checkout(item_id: int) -> Any:
           </label>
           <button class="button" type="submit">Submit Investment Request</button>
         </form>
+        <script>
+          (function () {
+            const wallets = {{ wallets | tojson }};
+            const selectEl = document.getElementById("cryptoSelect");
+            const labelEl = document.getElementById("selectedWalletLabel");
+            const addrEl = document.getElementById("selectedWalletAddress");
+            const copyBtn = document.getElementById("copyWalletBtn");
+            function updateWallet() {
+              const selected = selectEl.value;
+              labelEl.textContent = selected;
+              addrEl.textContent = wallets[selected] || wallets["Bitcoin (BTC)"] || "";
+            }
+            if (selectEl && labelEl && addrEl) {
+              selectEl.addEventListener("change", updateWallet);
+              updateWallet();
+            }
+            if (copyBtn && addrEl) {
+              copyBtn.addEventListener("click", function () {
+                const text = (addrEl.textContent || "").trim();
+                const original = copyBtn.textContent;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(text).then(function () {
+                    copyBtn.textContent = "Copied!";
+                    setTimeout(function () { copyBtn.textContent = original; }, 1800);
+                  });
+                } else {
+                  const tmp = document.createElement("textarea");
+                  tmp.value = text;
+                  document.body.appendChild(tmp);
+                  tmp.select();
+                  document.execCommand("copy");
+                  document.body.removeChild(tmp);
+                  copyBtn.textContent = "Copied!";
+                  setTimeout(function () { copyBtn.textContent = original; }, 1800);
+                }
+              });
+            }
+          })();
+        </script>
       </div>
     </section>
     {% endblock %}
