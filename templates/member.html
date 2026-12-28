@@ -1,187 +1,132 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-  .dashboard-hero {
-    background: linear-gradient(135deg, #0d2b1d 0%, #14432d 55%, #166534 100%);
-    color: #ffffff;
-    padding: 2rem;
-    border-radius: 16px;
-    border: 1px solid rgba(134, 239, 172, 0.28);
-    box-shadow: 0 18px 36px rgba(13, 43, 29, 0.16);
-    margin-bottom: 1.5rem;
-  }
-
-  .dashboard-hero .eyebrow {
-    color: #86efac;
-  }
-
-  .dashboard-hero h1,
-  .dashboard-hero p {
-    color: #ffffff;
-  }
-
-  .stats-colorful {
+  .stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.15rem;
+    margin-bottom: 1.75rem;
   }
 
-  .stat-tile {
-    background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
-    border: 1px solid rgba(16, 185, 129, 0.28);
-    border-radius: 14px;
-    padding: 1.2rem 1.35rem;
-    box-shadow: 0 10px 24px rgba(13, 43, 29, 0.08);
+  .stat-card {
+    border-radius: 16px;
+    padding: 1.35rem 1.4rem;
+    box-shadow: 0 10px 26px rgba(13, 43, 29, 0.08);
+    border: 1px solid rgba(22, 163, 74, 0.22);
   }
 
-  .stat-tile.gold {
-    background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
-    border-color: rgba(245, 158, 11, 0.32);
+  .stat-card.green {
+    background: linear-gradient(155deg, rgba(220, 252, 231, 0.96) 0%, rgba(209, 250, 229, 0.92) 100%);
   }
 
-  .stat-tile strong {
-    display: block;
-    font-size: 1.65rem;
+  .stat-card.gold {
+    background: linear-gradient(155deg, rgba(254, 249, 195, 0.95) 0%, rgba(254, 243, 199, 0.9) 100%);
+    border-color: rgba(217, 119, 6, 0.24);
+  }
+
+  .stat-value {
+    margin: 0;
+    font-size: 1.85rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .stat-card.green .stat-value {
     color: #064e3b;
-    margin-bottom: 0.2rem;
   }
 
-  .stat-tile.gold strong {
+  .stat-card.gold .stat-value {
     color: #92400e;
   }
 
-  .stat-tile span {
-    font-size: 0.85rem;
+  .stat-label {
+    margin: 0.4rem 0 0 0;
+    font-size: 0.92rem;
     font-weight: 600;
-    color: #374151;
-  }
-
-  .member-table th {
-    background: rgba(20, 83, 45, 0.1);
-    color: #064e3b;
-    font-size: 0.82rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .member-table tr:nth-child(even) td {
-    background: rgba(255, 255, 255, 0.45);
-  }
-
-  .status-pill {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
-  }
-
-  .status-pill.approved {
-    background: rgba(22, 163, 74, 0.16);
-    color: #166534;
-  }
-
-  .status-pill.pending {
-    background: rgba(245, 158, 11, 0.18);
-    color: #92400e;
-  }
-
-  .status-pill.rejected {
-    background: rgba(220, 38, 38, 0.15);
-    color: #991b1b;
+    color: #1f2937;
   }
 </style>
 
-<section class="section dashboard">
-  <div class="dashboard-hero">
-    <p class="eyebrow">Member area</p>
-    <h1 style="overflow-wrap: anywhere; word-break: break-word; margin-bottom: 0.35rem;">Welcome, {{ user.name }}</h1>
-    <p style="color: rgba(236, 253, 245, 0.88); margin-bottom: 1.25rem;">Your account overview, investment requests, and withdrawal settings.</p>
-    <div class="actions" style="margin: 0;">
-      <a class="button" href="{{ url_for('plans') }}" style="background: #22c55e; color: #052e16; font-weight: 700;">Invest Now</a>
+<section class="section" style="max-width: 1080px;">
+  <div style="margin-bottom: 1.5rem;">
+    <p class="eyebrow">Member portal</p>
+    <h1>Welcome, {{ user.name }}</h1>
+    <p class="muted">Track your active allocations, investment profit, withdrawals, and referrals.</p>
+  </div>
+
+  <!-- Summary Stat Cards -->
+  <div class="stat-grid">
+    <div class="stat-card green">
+      <p class="stat-value">${{ "{:,.2f}".format(total_balance) }}</p>
+      <p class="stat-label">Total balance</p>
+    </div>
+
+    <div class="stat-card gold">
+      <p class="stat-value">${{ "{:,.2f}".format(total_invested) }}</p>
+      <p class="stat-label">Total invested amount</p>
+    </div>
+
+    <div class="stat-card green">
+      <p class="stat-value">${{ "{:,.2f}".format(total_profit) }}</p>
+      <p class="stat-label">Investment profit</p>
+    </div>
+
+    <div class="stat-card gold">
+      <p class="stat-value">${{ "{:,.2f}".format(total_withdrawn) }}</p>
+      <p class="stat-label">Total amount withdrawn</p>
+    </div>
+
+    <div class="stat-card green">
+      <p class="stat-value">{{ approved_investment_count }}</p>
+      <p class="stat-label">Your investments</p>
+    </div>
+
+    <div class="stat-card gold">
+      <p class="stat-value">{{ referral_count }}</p>
+      <p class="stat-label">Referred members</p>
+    </div>
+
+    <div class="stat-card green">
+      <p class="stat-value">{{ listing_count }}</p>
+      <p class="stat-label">Published plans</p>
     </div>
   </div>
 
-  <div class="stats-colorful">
-    <div class="stat-tile">
-      <strong>${{ "{:,.2f}".format(total_balance or 0) }}</strong>
-      <span>Total balance</span>
-    </div>
-    <div class="stat-tile gold">
-      <strong>${{ "{:,.2f}".format(total_invested or 0) }}</strong>
-      <span>Total invested amount</span>
-    </div>
-    <div class="stat-tile">
-      <strong>${{ "{:,.2f}".format(total_withdrawn or 0) }}</strong>
-      <span>Total amount withdrawn</span>
-    </div>
-    <div class="stat-tile gold">
-      <strong>{{ approved_investment_count }}</strong>
-      <span>Your investments</span>
-    </div>
-    <div class="stat-tile">
-      <strong>{{ referral_count }}</strong>
-      <span>Referred members</span>
-    </div>
-    <div class="stat-tile gold">
-      <strong>{{ listing_count }}</strong>
-      <span>Published plans</span>
-    </div>
-    <div class="stat-tile">
-      <strong>{{ user.status|title }}</strong>
-      <span>Account status</span>
-    </div>
+  <!-- Referral Card -->
+  <div class="panel" style="margin-bottom: 1.5rem;">
+    <h2>Your Referral Program</h2>
+    <p class="muted" style="margin-bottom: 0.75rem;">Share your referral code or link with friends to grow your network.</p>
+    <p style="margin: 0.25rem 0;"><strong>Referral Code:</strong> {{ referral_code }}</p>
+    <p style="margin: 0.25rem 0; word-break: break-all;"><strong>Referral Link:</strong> <a href="{{ referral_link }}">{{ referral_link }}</a></p>
   </div>
 
-  <div class="panel" style="margin: 1.5rem 0;">
-    <h2>Your referral link</h2>
-    <p class="muted" style="margin-bottom: 0.75rem;">
-      Share your referral code (<strong>{{ referral_code }}</strong>) or invite link to bring new members to Suma Capital Venture.
-    </p>
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-      <input
-        id="referralLinkInput"
-        type="text"
-        readonly
-        value="{{ referral_link }}"
-        style="flex: 1; min-width: 220px;"
-      >
-      <button type="button" class="button" onclick="copyReferralLink()">Copy link</button>
-      <span id="referralCopyStatus" class="muted" style="font-size: 0.85rem;"></span>
+  <!-- Investments Table -->
+  <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+      <h2 style="margin: 0;">Your Investments</h2>
+      <a class="button" href="{{ url_for('plans') }}" style="text-decoration: none;">New Investment</a>
     </div>
-  </div>
-
-  <div class="panel" style="margin: 1.5rem 0; overflow-x: auto;">
-    <h2>Your investment history</h2>
     {% if investment_rows %}
-    <table class="member-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
       <thead>
         <tr>
-          <th style="padding: 0.65rem 0.5rem;">Plan</th>
-          <th style="padding: 0.65rem 0.5rem;">Amount</th>
-          <th style="padding: 0.65rem 0.5rem;">Crypto</th>
-          <th style="padding: 0.65rem 0.5rem;">Status</th>
-          <th style="padding: 0.65rem 0.5rem;">Start</th>
-          <th style="padding: 0.65rem 0.5rem;">Duration</th>
-          <th style="padding: 0.65rem 0.5rem;">Maturity</th>
-          <th style="padding: 0.65rem 0.5rem;">Days Left</th>
+          <th style="padding: 0.55rem;">Plan</th>
+          <th style="padding: 0.55rem;">Amount</th>
+          <th style="padding: 0.55rem;">Est. Profit</th>
+          <th style="padding: 0.55rem;">Asset</th>
+          <th style="padding: 0.55rem;">Maturity</th>
+          <th style="padding: 0.55rem;">Status</th>
         </tr>
       </thead>
       <tbody>
         {% for row in investment_rows %}
-        {% set inv = row.inv %}
         <tr>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600; color: #064e3b;">{{ inv.plan_title }}</td>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600;">{{ inv.amount }}</td>
-          <td style="padding: 0.65rem 0.5rem;">{{ inv.crypto }}</td>
-          <td style="padding: 0.65rem 0.5rem;">
-            <span class="status-pill {{ inv.status|lower }}">{{ inv.status|title }}</span>
-          </td>
-          <td style="padding: 0.65rem 0.5rem;">{{ inv.created_at[:10] }}</td>
-          <td style="padding: 0.65rem 0.5rem;">{{ row.duration_days }}d</td>
-          <td style="padding: 0.65rem 0.5rem;">{{ row.maturity_date }}</td>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600;">{{ row.remaining_days }}d</td>
+          <td style="padding: 0.55rem;">{{ row.inv.plan_title }}</td>
+          <td style="padding: 0.55rem; font-weight: 700;">{{ row.inv.amount }}</td>
+          <td style="padding: 0.55rem; font-weight: 700; color: #15803d;">${{ "{:,.2f}".format(row.est_profit) }} ({{ "{:g}".format(row.profit_rate_pct) }}%)</td>
+          <td style="padding: 0.55rem;">{{ row.inv.crypto }}</td>
+          <td style="padding: 0.55rem;">{{ row.maturity_date }} ({{ row.remaining_days }}d left)</td>
+          <td style="padding: 0.55rem;">{{ (row.inv.status or 'pending')|title }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -191,75 +136,52 @@
     {% endif %}
   </div>
 
-  <div class="panel" style="margin: 1.5rem 0;">
-    <h2>Request a withdrawal</h2>
-    <div style="margin: 0.75rem 0 1rem; padding: 0.85rem 1rem; border-radius: 10px; background: rgba(254, 243, 199, 0.9); border: 1px solid rgba(217, 119, 6, 0.45); border-left: 4px solid #dc2626; color: #7f1d1d; font-size: 0.88rem; line-height: 1.5;">
-      <strong>Important Warning:</strong> Please double-check that you enter the correct withdrawal wallet address and matching crypto network (e.g., BTC, ETH, or USDT TRC20). Transfers sent to a wrong or incompatible wallet address <strong>cannot be reversed</strong> and may result in permanent loss of funds.
-    </div>
-    <form method="post" action="{{ url_for('request_withdrawal') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 1.25rem;">
+  <!-- Withdrawal Request Form & History -->
+  <div class="panel" style="overflow-x: auto;">
+    <h2>Request Withdrawal</h2>
+    <form method="post" action="{{ url_for('request_withdrawal') }}" style="display: grid; gap: 0.85rem; margin-top: 0.75rem; margin-bottom: 1.5rem; max-width: 520px;">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <label>Asset
-        <select name="asset">
+        <select name="asset" style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
           <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
           <option value="Ethereum (ETH)">Ethereum (ETH)</option>
           <option value="Tether (USDT)">Tether (USDT)</option>
         </select>
       </label>
       <label>Amount (USD)
-        <input name="amount" placeholder="$500" required>
+        <input name="amount" placeholder="$500" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
       </label>
       <label>Destination Wallet Address
-        <input name="destination_address" placeholder="Your wallet address" required>
+        <input name="destination_address" placeholder="Paste your wallet address" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
       </label>
-      <button class="button" type="submit">Submit Request</button>
+      <button class="button" type="submit">Submit Withdrawal Request</button>
     </form>
 
+    <h3>Withdrawal History</h3>
     {% if withdrawals %}
-    <table class="member-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
       <thead>
         <tr>
-          <th style="padding: 0.65rem 0.5rem;">Asset</th>
-          <th style="padding: 0.65rem 0.5rem;">Amount</th>
-          <th style="padding: 0.65rem 0.5rem;">Destination</th>
-          <th style="padding: 0.65rem 0.5rem;">Status</th>
-          <th style="padding: 0.65rem 0.5rem;">Date</th>
+          <th style="padding: 0.55rem;">Asset</th>
+          <th style="padding: 0.55rem;">Amount</th>
+          <th style="padding: 0.55rem;">Address</th>
+          <th style="padding: 0.55rem;">Status</th>
         </tr>
       </thead>
       <tbody>
         {% for wd in withdrawals %}
         <tr>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600; color: #064e3b;">{{ wd.asset }}</td>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600;">{{ wd.amount }}</td>
-          <td style="padding: 0.65rem 0.5rem; word-break: break-all;">{{ wd.destination_address }}</td>
-          <td style="padding: 0.65rem 0.5rem;">
-            <span class="status-pill {{ wd.status|lower }}">{{ wd.status|title }}</span>
-          </td>
-          <td style="padding: 0.65rem 0.5rem;">{{ wd.created_at[:10] }}</td>
+          <td style="padding: 0.55rem;">{{ wd.asset }}</td>
+          <td style="padding: 0.55rem; font-weight: 700;">{{ wd.amount }}</td>
+          <td style="padding: 0.55rem; word-break: break-all;">{{ wd.destination_address }}</td>
+          <td style="padding: 0.55rem;">{{ (wd.status or 'pending')|title }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
     {% else %}
-    <p class="muted">No withdrawal requests submitted yet.</p>
+    <p class="muted">No withdrawal requests yet.</p>
     {% endif %}
   </div>
 </section>
-
-<script>
-  function copyReferralLink() {
-    const input = document.getElementById("referralLinkInput");
-    const status = document.getElementById("referralCopyStatus");
-    if (!input) return;
-    input.select();
-    input.setSelectionRange(0, 99999);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(input.value).then(() => {
-        if (status) status.textContent = "Copied!";
-      });
-    } else {
-      document.execCommand("copy");
-      if (status) status.textContent = "Copied!";
-    }
-  }
-</script>
 {% endblock %}
