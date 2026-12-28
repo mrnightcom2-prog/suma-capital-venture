@@ -45,10 +45,20 @@
       letter-spacing: 0.02em;
     }
 
-    header.top nav a.header-invest-btn {
+    header.top nav a.active-nav {
       background: linear-gradient(135deg, #f5c642 0%, #d9a520 100%);
       color: #06281c;
+      font-weight: 800;
+      padding: 0.42rem 0.85rem;
+      border-radius: 8px;
+      text-decoration: none;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    header.top nav a:not(.active-nav) {
+      background: transparent;
+      color: #ecfdf5;
+      box-shadow: none;
     }
 
     header.top nav a.nav-cta {
@@ -83,21 +93,46 @@
   <header class="top">
     <a class="brand" href="{{ url_for('home') }}">SUMA <span>CAPITAL VENTURE</span></a>
     <nav>
-      <a href="{{ url_for('home') }}">Home</a>
-      <a href="{{ url_for('home') }}#services">Services</a>
-      <a class="header-bold-btn header-invest-btn" href="{{ url_for('plans') }}">Invest</a>
+      <a id="nav-home" class="{{ 'active-nav' if request.endpoint == 'home' else '' }}" href="{{ url_for('home') }}">Home</a>
+      <a id="nav-services" href="{{ url_for('home') }}#services">Services</a>
+      <a id="nav-invest" class="{{ 'active-nav' if request.endpoint in ['plans', 'checkout'] else '' }}" href="{{ url_for('plans') }}">Invest</a>
       {% if session.get('user_id') %}
-        <a href="{{ url_for('member_dashboard') }}">My account</a>
+        <a id="nav-account" class="{{ 'active-nav' if request.endpoint == 'member_dashboard' else '' }}" href="{{ url_for('member_dashboard') }}">My account</a>
         <form class="inline" method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <button class="navbutton" type="submit">Log out</button>
         </form>
       {% else %}
-        <a href="{{ url_for('login') }}">Log in</a>
+        <a id="nav-login" class="{{ 'active-nav' if request.endpoint in ['login', 'forgot_password', 'reset_password'] else '' }}" href="{{ url_for('login') }}">Log in</a>
         <a class="nav-cta" href="{{ url_for('register') }}">Register</a>
       {% endif %}
     </nav>
   </header>
+
+  <script>
+    (function () {
+      function syncNavActive() {
+        const homeLink = document.getElementById("nav-home");
+        const servicesLink = document.getElementById("nav-services");
+        if (!homeLink || !servicesLink) return;
+        if (window.location.hash === "#services") {
+          homeLink.classList.remove("active-nav");
+          servicesLink.classList.add("active-nav");
+        } else if (homeLink.dataset.defaultActive === "1") {
+          servicesLink.classList.remove("active-nav");
+          homeLink.classList.add("active-nav");
+        } else {
+          servicesLink.classList.remove("active-nav");
+        }
+      }
+      const homeEl = document.getElementById("nav-home");
+      if (homeEl && homeEl.classList.contains("active-nav")) {
+        homeEl.dataset.defaultActive = "1";
+      }
+      syncNavActive();
+      window.addEventListener("hashchange", syncNavActive);
+    })();
+  </script>
 
   {% with messages = get_flashed_messages() %}
     {% if messages %}
@@ -124,17 +159,21 @@
   </footer>
 
   <!--Start of Tawk.to Script-->
-<script type="text/javascript">
-var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
-(function(){
-var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
-s1.async=true;
-s1.src='https://embed.tawk.to/6b30bb5416d57943f6446f25/default';
-s1.charset='UTF-8';
-s1.setAttribute('crossorigin','*');
-s0.parentNode.insertBefore(s1,s0);
-})();
-</script>
-<!--End of Tawk.to Script-->
+  <script type="text/javascript">
+    var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+    (function () {
+      var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
+      s1.async = true;
+      s1.src = "https://embed.tawk.to/6b2901d5b5c8c943c1643dce/1kac2uata";
+      s1.charset = "UTF-8";
+      s1.setAttribute("crossorigin", "*");
+      if (s0 && s0.parentNode) {
+        s0.parentNode.insertBefore(s1, s0);
+      } else {
+        document.body.appendChild(s1);
+      }
+    })();
+  </script>
+  <!--End of Tawk.to Script-->
 </body>
 </html>
