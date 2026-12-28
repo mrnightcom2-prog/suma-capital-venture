@@ -571,7 +571,9 @@ def _compute_investment_rows(
     listing_map = listing_map or {}
     for inv in investments:
         dur_days = _duration_days_for_plan(inv["plan_title"])
-        listing = listing_map.get(int(inv["listing_id"])) if inv["listing_id"] else None
+        inv_keys = set(inv.keys()) if hasattr(inv, "keys") else set()
+        lid = inv["listing_id"] if "listing_id" in inv_keys else None
+        listing = listing_map.get(int(lid)) if lid else None
         plan_desc = listing["description"] if listing and "description" in listing.keys() else ""
         rate = _profit_rate_for_plan(inv["plan_title"], plan_desc)
         amt = _parse_amount(inv["amount"])
@@ -1310,16 +1312,18 @@ def member_dashboard() -> str:
     ]
 
     total_invested = sum(_parse_amount(i["amount"]) for i in approved_invs)
-    total_profit = sum(
-        _parse_amount(i["amount"])
-        * _profit_rate_for_plan(
-            i["plan_title"],
-            listing_map[int(i["listing_id"])]["description"]
-            if i["listing_id"] and int(i["listing_id"]) in listing_map
-            else "",
+    total_profit = 0.0
+    for i in approved_invs:
+        i_keys = set(i.keys()) if hasattr(i, "keys") else set()
+        lid = i["listing_id"] if "listing_id" in i_keys else None
+        plan_desc = (
+            listing_map[int(lid)]["description"]
+            if lid and int(lid) in listing_map
+            else ""
         )
-        for i in approved_invs
-    )
+        total_profit += _parse_amount(i["amount"]) * _profit_rate_for_plan(
+            i["plan_title"], plan_desc
+        )
     total_withdrawn = sum(_parse_amount(w["amount"]) for w in approved_wds)
     # Total balance reflects approved investments + plan-specific profit minus approved withdrawals
     total_balance = max(0.0, (total_invested + total_profit) - total_withdrawn)
