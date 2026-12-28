@@ -538,12 +538,44 @@ def _duration_days_for_plan(plan_title: str) -> int:
     return 14
 
 
-def _compute_investment_rows(investments: List[Any]) -> List[Dict[str, Any]]:
-    """Build display rows with duration, maturity date, and remaining days."""
+def _profit_rate_for_plan(plan_title: str, plan_description: str = "") -> float:
+    """Return the profit rate (e.g., 0.10 for 10%) for a specific investment plan."""
+    combined = f"{plan_title or ''} {plan_description or ''}"
+    match = re.search(r"(\d+(?:\.\d+)?)\s*%", combined)
+    if match:
+        try:
+            pct = float(match.group(1))
+            if 0.0 < pct <= 500.0:
+                return pct / 100.0
+        except ValueError:
+            pass
+
+    lower = (plan_title or "").lower()
+    if "foundation" in lower:
+        return 0.10
+    if "growth" in lower:
+        return 0.15
+    if "premium" in lower:
+        return 0.20
+    if "real estate" in lower or "elite" in lower or "tranche" in lower or "select" in lower:
+        return 0.10
+    return 0.10
+
+
+def _compute_investment_rows(
+    investments: List[Any], listing_map: Optional[Dict[int, Any]] = None
+) -> List[Dict[str, Any]]:
+    """Build display rows with duration, maturity date, remaining days, and plan-based profit."""
     rows: List[Dict[str, Any]] = []
     now = datetime.now(timezone.utc)
+    listing_map = listing_map or {}
     for inv in investments:
         dur_days = _duration_days_for_plan(inv["plan_title"])
+        listing = listing_map.get(int(inv["listing_id"])) if inv["listing_id"] else None
+        plan_desc = listing["description"] if listing and "description" in listing.keys() else ""
+        rate = _profit_rate_for_plan(inv["plan_title"], plan_desc)
+        amt = _parse_amount(inv["amount"])
+        est_profit = amt * rate
         try:
             start_dt = datetime.fromisoformat(str(inv["created_at"]).replace("Z", "+00:00"))
             if start_dt.tzinfo is None:
@@ -558,6 +590,8 @@ def _compute_investment_rows(investments: List[Any]) -> List[Dict[str, Any]]:
                 "duration_days": dur_days,
                 "maturity_date": mat_dt.strftime("%Y-%m-%d"),
                 "remaining_days": rem_days,
+                "profit_rate_pct": round(rate * 100, 2),
+                "est_profit": est_profit,
             }
         )
     return rows
@@ -1258,12 +1292,15 @@ def member_dashboard() -> str:
         withdrawals = con.execute(
             "SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC", (user_id,)
         ).fetchall()
+        listings_all = con.execute("SELECT id, title, description FROM listings").fetchall()
         ref_row = con.execute(
             "SELECT COUNT(*) AS cnt FROM users WHERE referred_by=?", (user_id,)
         ).fetchone()
         list_row = con.execute(
             "SELECT COUNT(*) AS cnt FROM listings WHERE published=1"
         ).fetchone()
+
+    listing_map = {int(l["id"]): l for l in listings_all}
 
     approved_invs = [
         i for i in investments if (i["status"] or "").lower() in {"approved", "active", "completed"}
@@ -1273,19 +1310,30 @@ def member_dashboard() -> str:
     ]
 
     total_invested = sum(_parse_amount(i["amount"]) for i in approved_invs)
+    total_profit = sum(
+        _parse_amount(i["amount"])
+        * _profit_rate_for_plan(
+            i["plan_title"],
+            listing_map[int(i["listing_id"])]["description"]
+            if i["listing_id"] and int(i["listing_id"]) in listing_map
+            else "",
+        )
+        for i in approved_invs
+    )
     total_withdrawn = sum(_parse_amount(w["amount"]) for w in approved_wds)
-    # Show 10% estimated growth on approved investments minus approved withdrawals
-    total_balance = max(0.0, (total_invested * 1.10) - total_withdrawn)
+    # Total balance reflects approved investments + plan-specific profit minus approved withdrawals
+    total_balance = max(0.0, (total_invested + total_profit) - total_withdrawn)
 
     ref_code = user["referral_code"] or f"SCV{user['id']}"
     referral_link = url_for("register", ref=ref_code, _external=True)
-    investment_rows = _compute_investment_rows(investments)
+    investment_rows = _compute_investment_rows(investments, listing_map=listing_map)
 
     return render_template(
         "member.html",
         user=user,
         total_balance=total_balance,
         total_invested=total_invested,
+        total_profit=total_profit,
         total_withdrawn=total_withdrawn,
         approved_investment_count=len(approved_invs),
         referral_count=int(ref_row["cnt"] if ref_row else 0),
