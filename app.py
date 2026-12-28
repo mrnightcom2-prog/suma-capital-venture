@@ -984,33 +984,52 @@ def forgot_password() -> Any:
             flash("Please enter your account email address.")
             return redirect(url_for("forgot_password"))
 
-        with db() as con:
-            user = con.execute("SELECT id, name, email FROM users WHERE LOWER(email)=?", (email,)).fetchone()
-            if user:
-                token = secrets.token_urlsafe(32)
-                now = datetime.now(timezone.utc)
-                expires_at = (now + timedelta(hours=1)).isoformat()
+        try:
+            is_pg = _is_postgres()
+            pk_sql = "SERIAL PRIMARY KEY" if is_pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            with db() as con:
                 con.execute(
+                    f"""
+                    CREATE TABLE IF NOT EXISTS password_resets (
+                        id {pk_sql},
+                        user_id INTEGER NOT NULL,
+                        token TEXT NOT NULL UNIQUE,
+                        expires_at TEXT NOT NULL,
+                        used INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL
+                    )
                     """
-                    INSERT INTO password_resets(user_id, token, expires_at, used, created_at)
-                    VALUES(?, ?, ?, 0, ?)
-                    """,
-                    (user["id"], token, expires_at, now.isoformat()),
                 )
-                reset_link = url_for("reset_password", token=token, _external=True)
-                send_notification_email(
-                    to_email=user["email"],
-                    to_name=user["name"] or "",
-                    subject="Reset Your Password — Suma Capital Venture",
-                    body=(
-                        f"Hello {user['name'] or 'Member'},\n\n"
-                        f"We received a request to reset your Suma Capital Venture password.\n"
-                        f"Click the link below to set a new password (valid for 1 hour):\n\n"
-                        f"{reset_link}\n\n"
-                        f"If you did not request this, you can safely ignore this email.\n\n"
-                        f"— Suma Capital Venture"
-                    ),
-                )
+                user = con.execute("SELECT id, name, email FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+                if user:
+                    token = secrets.token_urlsafe(32)
+                    now = datetime.now(timezone.utc)
+                    expires_at = (now + timedelta(hours=1)).isoformat()
+                    con.execute(
+                        """
+                        INSERT INTO password_resets(user_id, token, expires_at, used, created_at)
+                        VALUES(?, ?, ?, 0, ?)
+                        """,
+                        (user["id"], token, expires_at, now.isoformat()),
+                    )
+                    reset_link = url_for("reset_password", token=token, _external=True)
+                    send_notification_email(
+                        to_email=user["email"],
+                        to_name=user["name"] or "",
+                        subject="Reset Your Password — Suma Capital Venture",
+                        body=(
+                            f"Hello {user['name'] or 'Member'},\n\n"
+                            f"We received a request to reset your Suma Capital Venture password.\n"
+                            f"Click the link below to set a new password (valid for 1 hour):\n\n"
+                            f"{reset_link}\n\n"
+                            f"If you did not request this, you can safely ignore this email.\n\n"
+                            f"— Suma Capital Venture"
+                        ),
+                    )
+        except Exception as exc:
+            app.logger.error("Forgot password error for %s: %s", email, exc)
+            flash("We could not process the reset request right now. Please try again in a moment.")
+            return redirect(url_for("forgot_password"))
 
         flash("If an account exists for that email, a password reset link has been sent.")
         return redirect(url_for("login"))
