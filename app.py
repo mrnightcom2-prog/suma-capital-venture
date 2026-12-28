@@ -290,6 +290,19 @@ def init_db() -> None:
             """
         )
 
+        con.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id {pk_sql},
+                user_id INTEGER NOT NULL,
+                token TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
         # Safe column migrations for existing deployments
         user_cols = _get_table_columns(con, "users", is_postgres=is_pg)
         if "password_hash" not in user_cols:
@@ -855,6 +868,20 @@ def register() -> Any:
             own_code = f"SCV{new_id}{secrets.token_hex(2).upper()}"
             con.execute("UPDATE users SET referral_code=? WHERE id=?", (own_code, new_id))
 
+        send_notification_email(
+            to_email=email,
+            to_name=name,
+            subject="Welcome to Suma Capital Venture!",
+            body=(
+                f"Hello {name},\n\n"
+                f"Welcome to Suma Capital Venture! Your member account has been created successfully.\n"
+                f"Your personal referral code is: {own_code}\n\n"
+                f"You can log in anytime at:\n"
+                f"{url_for('login', _external=True)}\n\n"
+                f"— Suma Capital Venture"
+            ),
+        )
+
         session["user_id"] = new_id
         flash("Welcome to Suma Capital Venture! Your member account is ready.")
         return redirect(url_for("member_dashboard"))
@@ -939,12 +966,163 @@ def _render_auth_page(mode: str, ref_code: str = "") -> str:
           </label>
           <button class="button" type="submit">Log in</button>
         </form>
-        <p class="muted" style="margin-top: 1rem;">New to Suma Capital Venture? <a href="{{ url_for('register') }}">Create an account</a>.</p>
+        <p class="muted" style="margin-top: 0.75rem; font-size: 0.9rem;"><a href="{{ url_for('forgot_password') }}">Forgot your password?</a></p>
+        <p class="muted" style="margin-top: 0.5rem;">New to Suma Capital Venture? <a href="{{ url_for('register') }}">Create an account</a>.</p>
       </div>
     </section>
     {% endblock %}
     """
     return render_template_string(tpl, title="Log in — Suma Capital Venture")
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password() -> Any:
+    """Allow members to request a single-use password reset link via email."""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not email:
+            flash("Please enter your account email address.")
+            return redirect(url_for("forgot_password"))
+
+        with db() as con:
+            user = con.execute("SELECT id, name, email FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+            if user:
+                token = secrets.token_urlsafe(32)
+                now = datetime.now(timezone.utc)
+                expires_at = (now + timedelta(hours=1)).isoformat()
+                con.execute(
+                    """
+                    INSERT INTO password_resets(user_id, token, expires_at, used, created_at)
+                    VALUES(?, ?, ?, 0, ?)
+                    """,
+                    (user["id"], token, expires_at, now.isoformat()),
+                )
+                reset_link = url_for("reset_password", token=token, _external=True)
+                send_notification_email(
+                    to_email=user["email"],
+                    to_name=user["name"] or "",
+                    subject="Reset Your Password — Suma Capital Venture",
+                    body=(
+                        f"Hello {user['name'] or 'Member'},\n\n"
+                        f"We received a request to reset your Suma Capital Venture password.\n"
+                        f"Click the link below to set a new password (valid for 1 hour):\n\n"
+                        f"{reset_link}\n\n"
+                        f"If you did not request this, you can safely ignore this email.\n\n"
+                        f"— Suma Capital Venture"
+                    ),
+                )
+
+        flash("If an account exists for that email, a password reset link has been sent.")
+        return redirect(url_for("login"))
+
+    from flask import render_template_string
+
+    tpl = """
+    {% extends "base.html" %}
+    {% block content %}
+    <section class="section" style="max-width: 460px;">
+      <div class="panel">
+        <p class="eyebrow">Account recovery</p>
+        <h1>Forgot password</h1>
+        <p class="muted">Enter your registered email and we will send you a link to reset your password.</p>
+        <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <label>Email Address
+            <input type="email" name="email" placeholder="you@example.com" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </label>
+          <button class="button" type="submit">Send Reset Link</button>
+        </form>
+        <p class="muted" style="margin-top: 1rem;"><a href="{{ url_for('login') }}">Back to Log in</a></p>
+      </div>
+    </section>
+    {% endblock %}
+    """
+    return render_template_string(tpl, title="Forgot Password — Suma Capital Venture")
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str) -> Any:
+    """Validate reset token and update the member's password."""
+    now = datetime.now(timezone.utc)
+    with db() as con:
+        row = con.execute(
+            """
+            SELECT pr.*, u.name, u.email
+            FROM password_resets pr
+            JOIN users u ON u.id = pr.user_id
+            WHERE pr.token=?
+            """,
+            (token,),
+        ).fetchone()
+
+    if not row or int(row["used"] or 0) == 1:
+        flash("This password reset link is invalid or has already been used.")
+        return redirect(url_for("forgot_password"))
+
+    try:
+        exp_dt = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+    except Exception:
+        exp_dt = now - timedelta(seconds=1)
+
+    if now > exp_dt:
+        flash("This password reset link has expired. Please request a new one.")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+        new_password = request.form.get("password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
+        if len(new_password) < 6:
+            flash("Password must be at least 6 characters long.")
+            return redirect(url_for("reset_password", token=token))
+        if new_password != confirm_password:
+            flash("Passwords do not match.")
+            return redirect(url_for("reset_password", token=token))
+
+        pw_hash = generate_password_hash(new_password)
+        with db() as con:
+            con.execute("UPDATE users SET password_hash=? WHERE id=?", (pw_hash, row["user_id"]))
+            con.execute("UPDATE password_resets SET used=1 WHERE id=?", (row["id"],))
+
+        send_notification_email(
+            to_email=row["email"],
+            to_name=row["name"] or "",
+            subject="Your Password Was Changed — Suma Capital Venture",
+            body=(
+                f"Hello {row['name'] or 'Member'},\n\n"
+                f"Your Suma Capital Venture password has been successfully updated.\n"
+                f"If you did not make this change, please contact support immediately.\n\n"
+                f"— Suma Capital Venture"
+            ),
+        )
+        flash("Your password has been updated. Please log in with your new password.")
+        return redirect(url_for("login"))
+
+    from flask import render_template_string
+
+    tpl = """
+    {% extends "base.html" %}
+    {% block content %}
+    <section class="section" style="max-width: 460px;">
+      <div class="panel">
+        <p class="eyebrow">Account recovery</p>
+        <h1>Set a new password</h1>
+        <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <label>New Password
+            <input type="password" name="password" placeholder="At least 6 characters" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </label>
+          <label>Confirm New Password
+            <input type="password" name="confirm_password" placeholder="Re-enter new password" required style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1;">
+          </label>
+          <button class="button" type="submit">Update Password</button>
+        </form>
+      </div>
+    </section>
+    {% endblock %}
+    """
+    return render_template_string(tpl, title="Reset Password — Suma Capital Venture")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1086,6 +1264,25 @@ def checkout(item_id: int) -> Any:
                 f"INSERT INTO investments({col_list_sql}) VALUES({placeholders})",
                 tuple(insert_vals),
             )
+            member_row = con.execute(
+                "SELECT name, email FROM users WHERE id=?", (user_id,)
+            ).fetchone()
+
+        if member_row and member_row["email"]:
+            send_notification_email(
+                to_email=member_row["email"],
+                to_name=member_row["name"] or "",
+                subject="Investment Request Received — Suma Capital Venture",
+                body=(
+                    f"Hello {member_row['name'] or 'Member'},\n\n"
+                    f"We have received your investment request for {listing['title']} "
+                    f"({amount} via {crypto}).\n"
+                    f"Status: PENDING REVIEW\n\n"
+                    f"You will receive another email once our team approves or updates your request.\n\n"
+                    f"— Suma Capital Venture"
+                ),
+            )
+
         flash("Investment request submitted! An admin will review and approve it shortly.")
         return redirect(url_for("member_dashboard"))
 
@@ -1163,6 +1360,25 @@ def request_withdrawal() -> Response:
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
+        member_row = con.execute(
+            "SELECT name, email FROM users WHERE id=?", (session["user_id"],)
+        ).fetchone()
+
+    if member_row and member_row["email"]:
+        send_notification_email(
+            to_email=member_row["email"],
+            to_name=member_row["name"] or "",
+            subject="Withdrawal Request Received — Suma Capital Venture",
+            body=(
+                f"Hello {member_row['name'] or 'Member'},\n\n"
+                f"We have received your withdrawal request of {amount} ({asset}) "
+                f"to wallet address:\n{destination}\n\n"
+                f"Status: PENDING REVIEW\n\n"
+                f"If you did not submit this request, please contact support immediately.\n\n"
+                f"— Suma Capital Venture"
+            ),
+        )
+
     flash("Withdrawal request submitted and pending admin review.")
     return redirect(url_for("member_dashboard"))
 
@@ -1872,12 +2088,28 @@ def update_withdrawal_status(wd_id: int) -> Response:
 @app.route("/admin/member/<int:member_id>/toggle", methods=["POST"])
 @admin_required
 def toggle_member_status(member_id: int) -> Response:
+    member = None
+    next_status = "active"
     with db() as con:
-        member = con.execute("SELECT id, status FROM users WHERE id=?", (member_id,)).fetchone()
+        member = con.execute("SELECT id, name, email, status FROM users WHERE id=?", (member_id,)).fetchone()
         if member:
             current = (member["status"] or "active").lower()
             next_status = "suspended" if current == "active" else "active"
             con.execute("UPDATE users SET status=? WHERE id=?", (next_status, member_id))
+
+    if member and member["email"]:
+        send_notification_email(
+            to_email=member["email"],
+            to_name=member["name"] or "",
+            subject=f"Account Status Update: {next_status.title()} — Suma Capital Venture",
+            body=(
+                f"Hello {member['name'] or 'Member'},\n\n"
+                f"Your Suma Capital Venture account status has been updated to: {next_status.upper()}.\n\n"
+                f"If you have any questions, please reach out to our support team.\n\n"
+                f"— Suma Capital Venture"
+            ),
+        )
+
     flash("Member account status updated.")
     return redirect(url_for("admin_dashboard"))
 
