@@ -68,7 +68,8 @@
 
     <div class="stat-card green">
       <p class="stat-value">${{ "{:,.2f}".format(total_profit) }}</p>
-      <p class="stat-label">Investment profit</p>
+      <p class="stat-label">Accrued profit (daily)</p>
+      <p style="margin: 0.25rem 0 0 0; font-size: 0.8rem; color: #065f46; font-weight: 600;">Total at maturity: ${{ "{:,.2f}".format(total_projected_profit) }}</p>
     </div>
 
     <div class="stat-card gold">
@@ -149,9 +150,10 @@
         <tr>
           <th style="padding: 0.55rem;">Plan</th>
           <th style="padding: 0.55rem;">Amount</th>
-          <th style="padding: 0.55rem;">Est. Profit</th>
+          <th style="padding: 0.55rem;">Daily Accrued</th>
+          <th style="padding: 0.55rem;">Total at Maturity</th>
           <th style="padding: 0.55rem;">Asset</th>
-          <th style="padding: 0.55rem;">Maturity</th>
+          <th style="padding: 0.55rem;">Progress</th>
           <th style="padding: 0.55rem;">Status</th>
         </tr>
       </thead>
@@ -160,9 +162,13 @@
         <tr>
           <td style="padding: 0.55rem;">{{ row.inv.plan_title }}</td>
           <td style="padding: 0.55rem; font-weight: 700;">{{ row.inv.amount }}</td>
-          <td style="padding: 0.55rem; font-weight: 700; color: #15803d;">${{ "{:,.2f}".format(row.est_profit) }} ({{ "{:g}".format(row.profit_rate_pct) }}%)</td>
+          <td style="padding: 0.55rem; font-weight: 700; color: #15803d;">
+            ${{ "{:,.2f}".format(row.accrued_profit) }}
+            <br><small style="color: #4b5563; font-weight: 500;">+${{ "{:,.2f}".format(row.daily_profit) }}/day</small>
+          </td>
+          <td style="padding: 0.55rem; font-weight: 700; color: #064e3b;">${{ "{:,.2f}".format(row.est_profit) }} ({{ "{:g}".format(row.profit_rate_pct) }}%)</td>
           <td style="padding: 0.55rem;">{{ row.inv.crypto }}</td>
-          <td style="padding: 0.55rem;">{{ row.maturity_date }} ({{ row.remaining_days }}d left)</td>
+          <td style="padding: 0.55rem;">Day {{ row.elapsed_days }}/{{ row.duration_days }}<br><small class="muted">{{ row.maturity_date }} ({{ row.remaining_days }}d left)</small></td>
           <td style="padding: 0.55rem;">{{ (row.inv.status or 'pending')|title }}</td>
         </tr>
         {% endfor %}
