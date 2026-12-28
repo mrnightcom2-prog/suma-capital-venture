@@ -94,7 +94,7 @@
     <a class="brand" href="{{ url_for('home') }}">SUMA <span>CAPITAL VENTURE</span></a>
     <nav>
       <a id="nav-home" class="{{ 'active-nav' if request.endpoint == 'home' else '' }}" href="{{ url_for('home') }}">Home</a>
-      <a id="nav-services" href="{{ url_for('home') }}#services">Services</a>
+      <a id="nav-services" class="{{ 'active-nav' if request.endpoint == 'services' else '' }}" href="{{ url_for('services') }}">Services</a>
       <a id="nav-invest" class="{{ 'active-nav' if request.endpoint in ['plans', 'checkout'] else '' }}" href="{{ url_for('plans') }}">Invest</a>
       {% if session.get('user_id') %}
         <a id="nav-account" class="{{ 'active-nav' if request.endpoint == 'member_dashboard' else '' }}" href="{{ url_for('member_dashboard') }}">My account</a>
@@ -121,13 +121,17 @@
         } else if (homeLink.dataset.defaultActive === "1") {
           servicesLink.classList.remove("active-nav");
           homeLink.classList.add("active-nav");
-        } else {
+        } else if (!servicesLink.dataset.routeActive) {
           servicesLink.classList.remove("active-nav");
         }
       }
       const homeEl = document.getElementById("nav-home");
+      const servicesEl = document.getElementById("nav-services");
       if (homeEl && homeEl.classList.contains("active-nav")) {
         homeEl.dataset.defaultActive = "1";
+      }
+      if (servicesEl && servicesEl.classList.contains("active-nav")) {
+        servicesEl.dataset.routeActive = "1";
       }
       syncNavActive();
       window.addEventListener("hashchange", syncNavActive);
