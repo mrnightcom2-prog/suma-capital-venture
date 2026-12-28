@@ -94,11 +94,48 @@
 
   <!-- Referral Card -->
   <div class="panel" style="margin-bottom: 1.5rem;">
-    <h2>Your Referral Program</h2>
-    <p class="muted" style="margin-bottom: 0.75rem;">Share your referral code or link with friends to grow your network.</p>
-    <p style="margin: 0.25rem 0;"><strong>Referral Code:</strong> {{ referral_code }}</p>
-    <p style="margin: 0.25rem 0; word-break: break-all;"><strong>Referral Link:</strong> <a href="{{ referral_link }}">{{ referral_link }}</a></p>
+    <p class="eyebrow" style="margin-bottom: 0.25rem;">Invite &amp; earn</p>
+    <h2 style="margin-top: 0;">Your Referral Program</h2>
+    <p class="muted" style="margin-bottom: 1rem;">Share your referral code or link with friends to grow your network.</p>
+
+    <div style="display: grid; gap: 0.85rem;">
+      <div>
+        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #374151; margin-bottom: 0.3rem;">Referral Code</label>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <input id="refCodeInput" type="text" value="{{ referral_code }}" readonly style="flex: 1; min-width: 160px; padding: 0.6rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; background: rgba(255,255,255,0.92); font-weight: 700; color: #064e3b;">
+          <button type="button" class="button secondary" onclick="copyReferral('refCodeInput', this)" style="padding: 0.58rem 0.95rem; font-size: 0.85rem;">Copy Code</button>
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #374151; margin-bottom: 0.3rem;">Referral Link</label>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <input id="refLinkInput" type="text" value="{{ referral_link }}" readonly style="flex: 1; min-width: 220px; padding: 0.6rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; background: rgba(255,255,255,0.92); color: #1f2937;">
+          <button type="button" class="button" onclick="copyReferral('refLinkInput', this)" style="padding: 0.58rem 0.95rem; font-size: 0.85rem;">Copy Link</button>
+        </div>
+      </div>
+    </div>
   </div>
+
+  <script>
+    function copyReferral(inputId, btn) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.select();
+      el.setSelectionRange(0, 99999);
+      const original = btn.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).then(() => {
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        });
+      } else {
+        document.execCommand("copy");
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = original; }, 1800);
+      }
+    }
+  </script>
 
   <!-- Investments Table -->
   <div class="panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
