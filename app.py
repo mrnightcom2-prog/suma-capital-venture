@@ -1136,10 +1136,19 @@ def register() -> Any:
         flash("Welcome to Suma Capital Venture! Your member account is ready.")
         return redirect(url_for("member_dashboard"))
 
-    return _render_auth_page("register", ref_code=ref_param)
+    referrer_name = ""
+    if ref_param:
+        with db() as con:
+            referrer = con.execute(
+                "SELECT name FROM users WHERE UPPER(referral_code)=?", (ref_param,)
+            ).fetchone()
+            if referrer and referrer["name"]:
+                referrer_name = referrer["name"]
+
+    return _render_auth_page("register", ref_code=ref_param, referrer_name=referrer_name)
 
 
-def _render_auth_page(mode: str, ref_code: str = "") -> str:
+def _render_auth_page(mode: str, ref_code: str = "", referrer_name: str = "") -> str:
     from flask import render_template_string
 
     if mode == "register":
@@ -1150,6 +1159,11 @@ def _render_auth_page(mode: str, ref_code: str = "") -> str:
           <div class="panel">
             <p class="eyebrow">Member registration</p>
             <h1>Create your account</h1>
+            {% if referrer_name %}
+            <div style="margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: rgba(22, 163, 74, 0.12); border: 1px solid rgba(22, 163, 74, 0.3); color: #14532d; font-size: 0.92rem;">
+              Referred by: <strong>{{ referrer_name }}</strong>
+            </div>
+            {% endif %}
             <form method="post" style="display: grid; gap: 0.9rem; margin-top: 1rem;">
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               {% if ref_code %}<input type="hidden" name="ref" value="{{ ref_code }}">{% endif %}
@@ -1169,7 +1183,12 @@ def _render_auth_page(mode: str, ref_code: str = "") -> str:
         </section>
         {% endblock %}
         """
-        return render_template_string(tpl, title="Create Account — Suma Capital Venture", ref_code=ref_code)
+        return render_template_string(
+            tpl,
+            title="Create Account — Suma Capital Venture",
+            ref_code=ref_code,
+            referrer_name=referrer_name,
+        )
 
     tpl = """
     {% extends "base.html" %}
