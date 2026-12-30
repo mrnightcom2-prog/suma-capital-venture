@@ -48,20 +48,37 @@
 </style>
 
 <section class="section" style="max-width: 1080px;">
-  <!-- Top-left Profile & Saved Wallets Dropdown Menu + Log out -->
+  <!-- Top-left simple 3-line Menu + Log out -->
   <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
     <details id="profileDropdown" style="flex: 1; min-width: 240px; max-width: 680px;">
-      <summary style="list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1.1rem; border-radius: 10px; background: linear-gradient(135deg, #0d2b1d 0%, #14532d 100%); color: #ffffff; font-weight: 700; font-size: 0.92rem; box-shadow: 0 6px 16px rgba(13, 43, 29, 0.16); user-select: none;">
-        <span>☰ Profile &amp; Saved Wallets</span>
-        <span style="font-size: 0.78rem; opacity: 0.9;">▼</span>
+      <summary aria-label="Open menu" style="list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #0d2b1d 0%, #14532d 100%); color: #ffffff; font-size: 1.35rem; line-height: 1; box-shadow: 0 6px 16px rgba(13, 43, 29, 0.16); user-select: none;">
+        &#9776;
       </summary>
 
       <div class="panel" id="profile" style="margin-top: 0.75rem;">
-        <p class="eyebrow" style="margin-bottom: 0.25rem;">Account settings</p>
-        <h2 style="margin-top: 0;">Profile &amp; Saved Wallets</h2>
-        <p class="muted" style="margin-bottom: 1rem;">Update your personal details and save your crypto wallet addresses for faster withdrawals.</p>
+        <p class="eyebrow" style="margin-bottom: 0.25rem;">Member profile</p>
+        <h2 style="margin-top: 0;">Your Profile</h2>
 
-        <form method="post" action="{{ url_for('update_member_profile') }}" style="display: grid; gap: 0.9rem;">
+        <!-- Read-only Profile Summary View -->
+        <div id="profileViewSection" style="display: grid; gap: 0.65rem; font-size: 0.92rem; color: #1f2937;">
+          <div><strong>Full Name:</strong> {{ user.name or '—' }}</div>
+          <div><strong>Email:</strong> {{ user.email or '—' }}</div>
+          <div><strong>Phone Number:</strong> {{ user.phone or '—' }}</div>
+          <div><strong>Country:</strong> {{ user.country or '—' }}</div>
+          <div><strong>Home Address:</strong> {{ user.home_address or '—' }}</div>
+          <div style="margin-top: 0.35rem; padding-top: 0.65rem; border-top: 1px solid rgba(15, 23, 42, 0.08); display: grid; gap: 0.45rem; word-break: break-all;">
+            <strong style="color: #064e3b;">Saved Wallets</strong>
+            <div><strong>BTC:</strong> {{ saved_wallets['Bitcoin (BTC)'] or '—' }}</div>
+            <div><strong>ETH:</strong> {{ saved_wallets['Ethereum (ETH)'] or '—' }}</div>
+            <div><strong>USDT:</strong> {{ saved_wallets['Tether (USDT)'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <button type="button" id="editProfileBtn" class="button">Edit Profile</button>
+          </div>
+        </div>
+
+        <!-- Edit Profile Form (hidden until "Edit Profile" is clicked) -->
+        <form id="profileEditForm" method="post" action="{{ url_for('update_member_profile') }}" style="display: none; gap: 0.9rem; margin-top: 0.5rem;">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
             <label style="display: grid; gap: 0.3rem; font-size: 0.88rem; font-weight: 600;">Full Name
@@ -92,8 +109,9 @@
             </label>
           </div>
 
-          <div>
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
             <button class="button" type="submit">Save Profile &amp; Wallets</button>
+            <button type="button" id="cancelEditProfileBtn" class="button secondary">Cancel</button>
           </div>
         </form>
       </div>
@@ -109,8 +127,25 @@
 
   <script>
     (function () {
+      const dd = document.getElementById("profileDropdown");
+      const viewSec = document.getElementById("profileViewSection");
+      const editForm = document.getElementById("profileEditForm");
+      const editBtn = document.getElementById("editProfileBtn");
+      const cancelBtn = document.getElementById("cancelEditProfileBtn");
+
+      if (editBtn && viewSec && editForm) {
+        editBtn.addEventListener("click", function () {
+          viewSec.style.display = "none";
+          editForm.style.display = "grid";
+        });
+      }
+      if (cancelBtn && viewSec && editForm) {
+        cancelBtn.addEventListener("click", function () {
+          editForm.style.display = "none";
+          viewSec.style.display = "grid";
+        });
+      }
       if (window.location.hash === "#profile") {
-        const dd = document.getElementById("profileDropdown");
         if (dd) dd.open = true;
       }
     })();
