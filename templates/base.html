@@ -110,6 +110,7 @@
   </style>
 </head>
 <body>
+  {% if request.endpoint != 'member_dashboard' %}
   <header class="top">
     <a class="brand" href="{{ url_for('home') }}">SUMA <span>CAPITAL VENTURE</span></a>
     <nav>
@@ -128,6 +129,7 @@
       {% endif %}
     </nav>
   </header>
+  {% endif %}
 
   <script>
     (function () {
