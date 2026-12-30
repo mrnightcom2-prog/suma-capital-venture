@@ -436,6 +436,7 @@ def init_db() -> None:
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + (512 * 1024)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+SESSION_IDLE_MINUTES = int(os.environ.get("SESSION_IDLE_MINUTES", "15"))
 if _env_flag("SESSION_COOKIE_SECURE", default=_is_postgres()):
     app.config["SESSION_COOKIE_SECURE"] = True
 
@@ -475,6 +476,17 @@ def verify_csrf() -> bool:
 
 @app.before_request
 def csrf_protect() -> Optional[Response]:
+    # Enforce automatic logout for inactive member sessions
+    if session.get("user_id") and request.endpoint not in {"static", "logout", "login", "register"}:
+        now_ts = int(datetime.now(timezone.utc).timestamp())
+        last_active = session.get("last_active_ts")
+        if last_active and (now_ts - int(last_active)) > (SESSION_IDLE_MINUTES * 60):
+            session.pop("user_id", None)
+            session.pop("last_active_ts", None)
+            flash("You were logged out due to inactivity. Please log in again.")
+            return redirect(url_for("login"))
+        session["last_active_ts"] = now_ts
+
     if request.method == "POST":
         if not verify_csrf():
             flash("Your session expired or the form token was invalid. Please try again.")
@@ -1429,6 +1441,7 @@ def login() -> Any:
 @app.route("/logout", methods=["POST"])
 def logout() -> Response:
     session.pop("user_id", None)
+    session.pop("last_active_ts", None)
     flash("You have been logged out.")
     return redirect(url_for("home"))
 
