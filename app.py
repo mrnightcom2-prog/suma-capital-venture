@@ -223,6 +223,12 @@ def init_db() -> None:
                 status TEXT NOT NULL DEFAULT 'active',
                 referral_code TEXT,
                 referred_by INTEGER,
+                phone TEXT NOT NULL DEFAULT '',
+                home_address TEXT NOT NULL DEFAULT '',
+                country TEXT NOT NULL DEFAULT '',
+                wallet_btc TEXT NOT NULL DEFAULT '',
+                wallet_eth TEXT NOT NULL DEFAULT '',
+                wallet_usdt TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             )
             """
@@ -321,6 +327,18 @@ def init_db() -> None:
             con.execute("ALTER TABLE users ADD COLUMN referral_code TEXT")
         if "referred_by" not in user_cols:
             con.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER")
+        if "phone" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
+        if "home_address" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN home_address TEXT NOT NULL DEFAULT ''")
+        if "country" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN country TEXT NOT NULL DEFAULT ''")
+        if "wallet_btc" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN wallet_btc TEXT NOT NULL DEFAULT ''")
+        if "wallet_eth" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN wallet_eth TEXT NOT NULL DEFAULT ''")
+        if "wallet_usdt" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN wallet_usdt TEXT NOT NULL DEFAULT ''")
 
         listing_cols = _get_table_columns(con, "listings", is_postgres=is_pg)
         if "image_data" not in listing_cols:
@@ -1461,6 +1479,13 @@ def member_dashboard() -> str:
     ref_code = user["referral_code"] or f"SCV{user['id']}"
     referral_link = url_for("register", ref=ref_code, _external=True)
 
+    user_keys = set(user.keys()) if hasattr(user, "keys") else set()
+    saved_wallets = {
+        "Bitcoin (BTC)": user["wallet_btc"] if "wallet_btc" in user_keys and user["wallet_btc"] else "",
+        "Ethereum (ETH)": user["wallet_eth"] if "wallet_eth" in user_keys and user["wallet_eth"] else "",
+        "Tether (USDT)": user["wallet_usdt"] if "wallet_usdt" in user_keys and user["wallet_usdt"] else "",
+    }
+
     return render_template(
         "member.html",
         user=user,
@@ -1476,24 +1501,66 @@ def member_dashboard() -> str:
         referral_link=referral_link,
         investment_rows=investment_rows,
         withdrawals=withdrawals,
+        saved_wallets=saved_wallets,
     )
 
 
-@app.route("/checkout/<int:item_id>", methods=["GET", "POST"])
-def checkout(item_id: int) -> Any:
-    """Require an active logged-in member session for both viewing and submitting checkout."""
-    user_id = session.get("user_id")
-    if not user_id:
-        flash("Please log in to your member account before investing.")
-        return redirect(url_for("login"))
+@app.route("/member/profile", methods=["POST"])
+@login_required
+def update_member_profile() -> Response:
+    """Allow logged-in members to update their name, contact info, and saved withdrawal wallets."""
+    name = request.form.get("name", "").strip()
+    phone = request.form.get("phone", "").strip()
+    home_address = request.form.get("home_address", "").strip()
+    country = request.form.get("country", "").strip()
+    wallet_btc = request.form.get("wallet_btc", "").strip()
+    wallet_eth = request.form.get("wallet_eth", "").strip()
+    wallet_usdt = request.form.get("wallet_usdt", "").strip()
+
+    if not name:
+        flash("Your full name cannot be empty.")
+        return redirect(url_for("member_dashboard") + "#profile")
 
     with db() as con:
-        active_user = con.execute("SELECT id, status FROM users WHERE id=?", (user_id,)).fetchone()
-        if not active_user or (active_user["status"] or "active").lower() != "active":
-            session.pop("user_id", None)
-            flash("Please log in to an active member account before investing.")
-            return redirect(url_for("login"))
-        listing = con.execute("SELECT * FROM listings WHERE id=?", (item_id,)).fetchone()
+        con.execute(
+            """
+            UPDATE users
+            SET name=?, phone=?, home_address=?, country=?, wallet_btc=?, wallet_eth=?, wallet_usdt=?
+            WHERE id=?
+            """,
+            (name, phone, home_address, country, wallet_btc, wallet_eth, wallet_usdt, session["user_id"]),
+        )
+
+    flash("Your profile and saved wallet addresses have been updated.")
+    return redirect(url_for("member_dashboard") + "#profile")
+
+
+def _is_profile_complete(user: Any) -> bool:
+    """Check whether a member has filled out mandatory profile details before investing."""
+    if not user:
+        return False
+    keys = set(user.keys()) if hasattr(user, "keys") else set()
+    phone = (user["phone"] if "phone" in keys else "") or ""
+    home_address = (user["home_address"] if "home_address" in keys else "") or ""
+    country = (user["country"] if "country" in keys else "") or ""
+    return bool(phone.strip() and home_address.strip() and country.strip())
+
+
+@app.route("/invest/<int:item_id>", methods=["GET", "POST"])
+@login_required
+def checkout(item_id: int) -> Any:
+    """Investment checkout page; requires a completed member profile."""
+    user_id = session["user_id"]
+    with db() as con:
+        user = con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        if not _is_profile_complete(user):
+            flash(
+                "Please complete your profile (Phone Number, Home Address, and Country) before investing."
+            )
+            return redirect(url_for("member_dashboard") + "#profile")
+        listing = con.execute(
+            "SELECT * FROM listings WHERE id=? AND published=1", (item_id,)
+        ).fetchone()
     if not listing:
         abort(404)
 
@@ -1501,20 +1568,19 @@ def checkout(item_id: int) -> Any:
         amount = request.form.get("amount", "").strip()
         crypto = request.form.get("crypto", "Bitcoin (BTC)").strip()
         tx_ref = request.form.get("tx_ref", "").strip()
+        wallet_addr = WALLET_ADDRESSES.get(crypto, WALLET_ADDRESSES["Bitcoin (BTC)"])
         if not amount:
             flash("Please enter an investment amount.")
             return redirect(url_for("checkout", item_id=item_id))
 
-        wallet_addr = WALLET_ADDRESSES.get(crypto, WALLET_ADDRESSES["Bitcoin (BTC)"])
         now_iso = datetime.now(timezone.utc).isoformat()
         with db() as con:
             inv_cols = _get_table_columns(con, "investments", is_postgres=_is_postgres())
             insert_cols = ["user_id", "amount"]
             insert_vals: List[Any] = [user_id, amount]
-
             if "listing_id" in inv_cols:
                 insert_cols.append("listing_id")
-                insert_vals.append(listing["id"])
+                insert_vals.append(item_id)
             if "plan_title" in inv_cols:
                 insert_cols.append("plan_title")
                 insert_vals.append(listing["title"])
@@ -2082,6 +2148,8 @@ def admin_dashboard() -> str:
             <tr>
               <th style="padding: 0.5rem;">Name</th>
               <th style="padding: 0.5rem;">Email</th>
+              <th style="padding: 0.5rem;">Profile Details</th>
+              <th style="padding: 0.5rem;">Saved Wallets</th>
               <th style="padding: 0.5rem;">Referral</th>
               <th style="padding: 0.5rem;">Status</th>
               <th style="padding: 0.5rem;">Action</th>
@@ -2092,6 +2160,17 @@ def admin_dashboard() -> str:
             <tr>
               <td style="padding: 0.5rem;">{{ m.name }}</td>
               <td style="padding: 0.5rem;">{{ m.email }}</td>
+              <td style="padding: 0.5rem; font-size: 0.85rem; line-height: 1.45;">
+                <strong>Phone:</strong> {{ m.phone or '—' }}<br>
+                <strong>Address:</strong> {{ m.home_address or '—' }}<br>
+                <strong>Country:</strong> {{ m.country or '—' }}
+              </td>
+              <td style="padding: 0.5rem; font-size: 0.8rem; line-height: 1.45; word-break: break-all;">
+                {% if m.wallet_btc %}<strong>BTC:</strong> {{ m.wallet_btc }}<br>{% endif %}
+                {% if m.wallet_eth %}<strong>ETH:</strong> {{ m.wallet_eth }}<br>{% endif %}
+                {% if m.wallet_usdt %}<strong>USDT:</strong> {{ m.wallet_usdt }}{% endif %}
+                {% if not m.wallet_btc and not m.wallet_eth and not m.wallet_usdt %}—{% endif %}
+              </td>
               <td style="padding: 0.5rem;">{{ m.referral_code or '—' }}</td>
               <td style="padding: 0.5rem;">{{ (m.status or 'active')|title }}</td>
               <td style="padding: 0.5rem;">
