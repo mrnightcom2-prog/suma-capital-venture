@@ -48,9 +48,9 @@
 </style>
 
 <section class="section" style="max-width: 1080px;">
-  <!-- Top-left Profile & Saved Wallets Dropdown Menu -->
-  <div style="margin-bottom: 1.25rem; display: flex; justify-content: flex-start;">
-    <details id="profileDropdown" style="width: 100%; max-width: 680px;">
+  <!-- Top-left Profile & Saved Wallets Dropdown Menu + Log out -->
+  <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
+    <details id="profileDropdown" style="flex: 1; min-width: 240px; max-width: 680px;">
       <summary style="list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1.1rem; border-radius: 10px; background: linear-gradient(135deg, #0d2b1d 0%, #14532d 100%); color: #ffffff; font-weight: 700; font-size: 0.92rem; box-shadow: 0 6px 16px rgba(13, 43, 29, 0.16); user-select: none;">
         <span>☰ Profile &amp; Saved Wallets</span>
         <span style="font-size: 0.78rem; opacity: 0.9;">▼</span>
@@ -98,6 +98,13 @@
         </form>
       </div>
     </details>
+
+    <form method="post" action="{{ url_for('logout') }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button type="submit" style="cursor: pointer; padding: 0.65rem 1.1rem; border-radius: 10px; border: 1px solid rgba(153, 27, 27, 0.25); background: #ffffff; color: #991b1b; font-weight: 700; font-size: 0.92rem; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);">
+        Log out
+      </button>
+    </form>
   </div>
 
   <script>
@@ -109,10 +116,15 @@
     })();
   </script>
 
-  <div style="margin-bottom: 1.5rem;">
-    <p class="eyebrow">Member portal</p>
-    <h1>Welcome, {{ user.name }}</h1>
-    <p class="muted">Track your active allocations, investment profit, withdrawals, and referrals.</p>
+  <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <p class="eyebrow">Member portal</p>
+      <h1 style="margin-bottom: 0.35rem;">Welcome, {{ user.name }}</h1>
+      <p class="muted" style="margin: 0;">Track your active allocations, investment profit, withdrawals, and referrals.</p>
+    </div>
+    <a href="{{ url_for('plans') }}" style="display: inline-block; padding: 0.9rem 1.65rem; border-radius: 12px; background: linear-gradient(135deg, #16a34a 0%, #14532d 100%); color: #ffffff; font-weight: 900; font-size: 1.05rem; letter-spacing: 0.03em; text-transform: uppercase; text-decoration: none; box-shadow: 0 10px 24px rgba(20, 83, 45, 0.28);">
+      Invest Now →
+    </a>
   </div>
 
   <!-- Summary Stat Cards -->
