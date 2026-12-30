@@ -1535,6 +1535,13 @@ def update_member_profile() -> Response:
         return redirect(url_for("member_dashboard") + "#profile")
 
     with db() as con:
+        # Ensure profile & wallet columns exist for existing deployments (e.g. Render Postgres)
+        is_pg = _is_postgres()
+        user_cols = _get_table_columns(con, "users", is_postgres=is_pg)
+        for col_name in ("phone", "home_address", "country", "wallet_btc", "wallet_eth", "wallet_usdt"):
+            if col_name not in user_cols:
+                con.execute(f"ALTER TABLE users ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
+
         con.execute(
             """
             UPDATE users
